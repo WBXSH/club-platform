@@ -1,0 +1,114 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: g01-club-platform
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 所有敏感项均来自环境变量，禁止在代码/配置中写入口令
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:ctts_g01}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&connectTimeout=10000&socketTimeout=30000
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      pool-name: G01HikariPool
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    default-property-inclusion: always
+  servlet:
+    multipart:
+      # 票据照片可能较大，单文件 20MB、单请求 25MB；业务层还会再校验一次
+      max-file-size: 20MB
+      max-request-size: 25MB
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+      connect-timeout: 2s
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.g01.club.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    cache-enabled: false
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+g01:
+  jwt:
+    # 生产环境必须通过 JWT_SECRET 注入，application-prod.yml 未给默认值
+    secret: ${JWT_SECRET:}
+    expire-hours: ${JWT_EXPIRE_HOURS:24}
+  # 短信通道：默认 log（不调用外部服务，只打日志），可选 http（个人可用的任意 HTTP 网关）和 aliyun-pnvs（阿里云短信认证）
+  sms:
+    # 默认 log：无需任何外部配置即可启动（只打日志、不真发短信）。
+    # 要真发短信请用环境变量切换：SMS_PROVIDER=aliyun-pnvs 或 http
+    provider: ${SMS_PROVIDER:log}
+    # 调试模式：接口把验证码回传到 data.devCode，仅用于未接短信通道时的演示，生产必须 false
+    debug: ${SMS_DEBUG:false}
+    code-ttl-seconds: 300
+    resend-interval-seconds: 60
+    max-attempts: 5
+    # 同一 IP 每分钟发码上限，<=0 关闭；防止批量遍历用户名刷短信费用
+    ip-limit-per-minute: ${SMS_IP_LIMIT_PER_MINUTE:5}
+    http:
+      url: ${SMS_HTTP_URL:}
+      token: ${SMS_HTTP_TOKEN:}
+      template: ${SMS_HTTP_TEMPLATE:}
+    # 阿里云号码认证服务（PNVS）短信认证：个人实名即可，无需企业资质与自建签名
+    # ！！！AccessKey 属于凭据，禁止写默认值（会随代码提交并打进镜像）！！！
+    # 本地开发请放到 backend/.env.local（已被 .gitignore 忽略），或部署时注入环境变量
+    aliyun:
+      access-key-id: ${ALIYUN_SMS_AK_ID:}
+      access-key-secret: ${ALIYUN_SMS_AK_SECRET:}
+      # 控制台「系统赠送」的签名名称与模板编号，必须配套使用
+      sign-name: ${ALIYUN_SMS_SIGN_NAME:恒创联众}
+      template-code: ${ALIYUN_SMS_TEMPLATE_CODE:100003}
+      endpoint: ${ALIYUN_SMS_ENDPOINT:dypnsapi.aliyuncs.com}
+  biz:
+    # 单次活动经费上限（元）
+    apply-limit: ${APPLY_LIMIT:5000}
+    # 活动开始前允许提前多久点击"开始活动"（小时）
+    start-ahead-hours: ${START_AHEAD_HOURS:24}
+  # 票据文件存储（结项上传的图片/PDF）
+  upload:
+    max-size-bytes: ${UPLOAD_MAX_SIZE:20971520}
+  # MinIO 对象存储：票据文件与元数据都存 bucket，不写本地目录
+  storage:
+    minio:
+      endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9000}
+      access-key: ${MINIO_ACCESS_KEY:minioadmin}
+      secret-key: ${MINIO_SECRET_KEY:minioadmin}
+      bucket: ${MINIO_BUCKET:g01-receipts}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+logging:
+  level:
+    root: INFO
+    com.g01.club: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"

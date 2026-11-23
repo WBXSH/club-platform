@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.g01.club.mapper.SettlementMapper">
+
+    <resultMap id="SettlementVOMap" type="com.g01.club.vo.SettlementVO">
+        <id column="id" property="id"/>
+        <result column="settlement_no" property="settlementNo"/>
+        <result column="activity_id" property="activityId"/>
+        <result column="activity_no" property="activityNo"/>
+        <result column="activity_title" property="activityTitle"/>
+        <result column="club_id" property="clubId"/>
+        <result column="club_name" property="clubName"/>
+        <result column="applicant_id" property="applicantId"/>
+        <result column="applicant_name" property="applicantName"/>
+        <result column="actual_amount" property="actualAmount"/>
+        <result column="approved_amount" property="approvedAmount"/>
+        <result column="invoice_count" property="invoiceCount"/>
+        <result column="summary" property="summary"/>
+        <result column="attachment_urls" property="attachmentUrls"/>
+        <result column="status" property="status"/>
+        <result column="auditor_id" property="auditorId"/>
+        <result column="auditor_name" property="auditorName"/>
+        <result column="audit_comment" property="auditComment"/>
+        <result column="submitted_at" property="submittedAt"/>
+        <result column="audited_at" property="auditedAt"/>
+    </resultMap>
+
+    <sql id="settlementColumns">
+        s.id, s.settlement_no, s.activity_id, a.activity_no, a.title AS activity_title,
+        a.club_id, c.name AS club_name, s.applicant_id, u.real_name AS applicant_name,
+        s.actual_amount, a.approved_amount, s.invoice_count, s.summary, s.attachment_urls,
+        s.status, s.auditor_id, au.real_name AS auditor_name, s.audit_comment,
+        s.submitted_at, s.audited_at
+    </sql>
+
+    <sql id="settlementFrom">
+        FROM settlement s
+        JOIN activity a ON a.id = s.activity_id
+        JOIN club c ON c.id = a.club_id
+        JOIN sys_user u ON u.id = s.applicant_id
+        LEFT JOIN sys_user au ON au.id = s.auditor_id
+    </sql>
+
+    <sql id="settlementScope">
+        <choose>
+            <when test="role == 'STUDENT'">
+                AND s.applicant_id = #{userId}
+            </when>
+            <when test="role == 'REVIEWER'">
+                AND (
+                    c.advisor_user_id = #{userId}
+                    <if test="userClubId != null">OR a.club_id = #{userClubId}</if>
+                )
+            </when>
+            <otherwise>
+                AND 1 = 1
+            </otherwise>
+        </choose>
+    </sql>
+
+    <select id="selectSettlementPage" resultMap="SettlementVOMap">
+        SELECT
+        <include refid="settlementColumns"/>
+        <include refid="settlementFrom"/>
+        WHERE a.deleted = 0
+        <include refid="settlementScope"/>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (a.title LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR s.settlement_no LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR a.activity_no LIKE CONCAT('%', #{q.keyword}, '%'))
+        </if>
+        <if test="q.status != null and q.status != ''">
+            AND s.status = #{q.status}
+        </if>
+        <if test="q.clubId != null">
+            AND a.club_id = #{q.clubId}
+        </if>
+        <if test="q.startDate != null and q.startDate != ''">
+            AND s.submitted_at &gt;= STR_TO_DATE(CONCAT(#{q.startDate}, ' 00:00:00'), '%Y-%m-%d %H:%i:%s')
+        </if>
+        <if test="q.endDate != null and q.endDate != ''">
+            AND s.submitted_at &lt; DATE_ADD(STR_TO_DATE(CONCAT(#{q.endDate}, ' 00:00:00'), '%Y-%m-%d %H:%i:%s'), INTERVAL 1 DAY)
+        </if>
+        <if test="q.onlyMine != null and q.onlyMine == true">
+            AND s.applicant_id = #{userId}
+        </if>
+        ORDER BY s.submitted_at DESC, s.id DESC
+    </select>
+
+    <select id="selectSettlementVoById" resultMap="SettlementVOMap">
+        SELECT
+        <include refid="settlementColumns"/>
+        <include refid="settlementFrom"/>
+        WHERE s.id = #{id}
+    </select>
+
+    <select id="selectByActivityId" resultMap="SettlementVOMap">
+        SELECT
+        <include refid="settlementColumns"/>
+        <include refid="settlementFrom"/>
+        WHERE s.activity_id = #{activityId}
+    </select>
+
+    <select id="selectMaxSeqByPrefix" resultType="java.lang.Integer">
+        SELECT IFNULL(MAX(CAST(RIGHT(settlement_no, 4) AS UNSIGNED)), 0)
+        FROM settlement
+        WHERE settlement_no LIKE CONCAT(#{prefix}, '%')
+    </select>
+</mapper>

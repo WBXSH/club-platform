@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.g01.club.mapper.StatisticsMapper">
+
+    <!-- 活动维度数据范围 -->
+    <sql id="activityScope">
+        <choose>
+            <when test="s.role == 'STUDENT'">
+                AND a.applicant_id = #{s.userId}
+            </when>
+            <when test="s.role == 'REVIEWER'">
+                AND (
+                    c.advisor_user_id = #{s.userId}
+                    <if test="s.userClubId != null">OR a.club_id = #{s.userClubId}</if>
+                )
+            </when>
+            <otherwise>
+                AND 1 = 1
+            </otherwise>
+        </choose>
+        <if test="s.clubId != null">AND a.club_id = #{s.clubId}</if>
+        <if test="s.startDate != null and s.startDate != ''">
+            AND a.start_time &gt;= STR_TO_DATE(CONCAT(#{s.startDate}, ' 00:00:00'), '%Y-%m-%d %H:%i:%s')
+        </if>
+        <if test="s.endDate != null and s.endDate != ''">
+            AND a.start_time &lt; DATE_ADD(STR_TO_DATE(CONCAT(#{s.endDate}, ' 00:00:00'), '%Y-%m-%d %H:%i:%s'), INTERVAL 1 DAY)
+        </if>
+    </sql>
+
+    <select id="selectActivityAgg" resultType="java.util.Map">
+        SELECT
+            COUNT(*) AS activityTotal,
+            IFNULL(SUM(CASE WHEN a.status = 'SETTLED' THEN 1 ELSE 0 END), 0) AS settledCount,
+            IFNULL(SUM(CASE WHEN a.status = 'SETTLED' THEN a.actual_amount ELSE 0 END), 0) AS totalActual,
+            IFNULL(SUM(CASE WHEN a.status IN ('APPROVED', 'IN_PROGRESS', 'PENDING_SETTLEMENT')
+                            THEN a.approved_amount ELSE 0 END), 0) AS budgetOccupied
+        FROM activity a
+        JOIN club c ON c.id = a.club_id
+        WHERE a.deleted = 0
+        <include refid="activityScope"/>
+    </select>
+
+    <select id="selectTotalBudget" resultType="java.math.BigDecimal">
+        SELECT IFNULL(SUM(c.budget_total), 0)
+        FROM club c
+        WHERE 1 = 1
+        <choose>
+            <when test="s.role == 'STUDENT'">
+                <if test="s.userClubId != null">AND c.id = #{s.userClubId}</if>
+                <if test="s.userClubId == null">AND 1 = 0</if>
+            </when>
+            <when test="s.role == 'REVIEWER'">
+                AND (c.advisor_user_id = #{s.userId}
+                <if test="s.userClubId != null">OR c.id = #{s.userClubId}</if>)
+            </when>
+            <otherwise>
+                <if test="s.clubId != null">AND c.id = #{s.clubId}</if>
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="selectApproveStat" resultType="java.util.Map">
+        SELECT
+            COUNT(*) AS reviewedCount,
+            IFNULL(SUM(CASE WHEN ar.action = 'APPROVE' THEN 1 ELSE 0 END), 0) AS approvedCount
+        FROM approval_record ar
+        JOIN activity a ON a.id = ar.activity_id
+        JOIN club c ON c.id = a.club_id
+        WHERE ar.step = 'REVIEW'
+        <include refid="activityScope"/>
+    </select>
+
+    <select id="selectAvgApprovalHours" resultType="java.math.BigDecimal">
+        SELECT ROUND(AVG(TIMESTAMPDIFF(HOUR, sub.submit_time, ar.created_at)), 2)
+        FROM approval_record ar
+        JOIN activity a ON a.id = ar.activity_id
+        JOIN club c ON c.id = a.club_id
+        JOIN (
+            SELECT biz_id, MIN(created_at) AS submit_time
+            FROM status_log
+            WHERE biz_type = 'ACTIVITY' AND to_status = 'PENDING_REVIEW'
+            GROUP BY biz_id
+        ) sub ON sub.biz_id = ar.activity_id
+        WHERE ar.step = 'REVIEW'
+        <include refid="activityScope"/>
+    </select>
+
+    <select id="selectFundByClub" resultType="com.g01.club.vo.FundByClubVO">
+        SELECT
+            c.id AS clubId,
+            c.name AS clubName,
+            c.budget_total AS budgetTotal,
+            c.budget_used AS budgetUsed,
+            IFNULL(SUM(CASE WHEN a.status = 'SETTLED' THEN a.actual_amount ELSE 0 END), 0) AS actualAmount,
+            IFNULL(SUM(CASE WHEN a.status = 'SETTLED' THEN 1 ELSE 0 END), 0) AS settledCount,
+            COUNT(a.id) AS activityCount
+        FROM club c
+        LEFT JOIN activity a ON a.club_id = c.id AND a.deleted = 0
+        WHERE 1 = 1
+        <if test="s.clubId != null">AND c.id = #{s.clubId}</if>
+        <choose>
+            <when test="s.role == 'STUDENT'">
+                <if test="s.userClubId != null">AND c.id = #{s.userClubId}</if>
+                <if test="s.userClubId == null">AND 1 = 0</if>
+            </when>
+            <when test="s.role == 'REVIEWER'">
+                AND (c.advisor_user_id = #{s.userId}
+                <if test="s.userClubId != null">OR c.id = #{s.userClubId}</if>)
+            </when>
+            <otherwise>
+                AND 1 = 1
+            </otherwise>
+        </choose>
+        GROUP BY c.id, c.name, c.budget_total, c.budget_used
+        ORDER BY actualAmount DESC, c.id ASC
+    </select>
+
+    <select id="selectTrend" resultType="com.g01.club.vo.TrendVO">
+        SELECT
+            DATE_FORMAT(a.start_time, '%Y-%m') AS month,
+            COUNT(*) AS activityCount,
+            IFNULL(SUM(CASE WHEN a.status = 'SETTLED' THEN a.actual_amount ELSE 0 END), 0) AS actualAmount
+        FROM activity a
+        JOIN club c ON c.id = a.club_id
+        WHERE a.deleted = 0
+        <if test="s.since != null and s.since != ''">
+            AND a.start_time &gt;= STR_TO_DATE(CONCAT(#{s.since}, ' 00:00:00'), '%Y-%m-%d %H:%i:%s')
+        </if>
+        <include refid="activityScope"/>
+        GROUP BY DATE_FORMAT(a.start_time, '%Y-%m')
+        ORDER BY month ASC
+    </select>
+
+    <select id="selectStatusDistribution" resultType="com.g01.club.vo.StatusDistributionVO">
+        SELECT a.status AS status, COUNT(*) AS count
+        FROM activity a
+        JOIN club c ON c.id = a.club_id
+        WHERE a.deleted = 0
+        <include refid="activityScope"/>
+        GROUP BY a.status
+        ORDER BY count DESC
+    </select>
+</mapper>

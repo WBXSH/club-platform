@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.g01.club.mapper.ActivityMapper">
+
+    <resultMap id="ActivityVOMap" type="com.g01.club.vo.ActivityVO">
+        <id column="id" property="id"/>
+        <result column="activity_no" property="activityNo"/>
+        <result column="title" property="title"/>
+        <result column="category" property="category"/>
+        <result column="club_id" property="clubId"/>
+        <result column="club_name" property="clubName"/>
+        <result column="applicant_id" property="applicantId"/>
+        <result column="applicant_name" property="applicantName"/>
+        <result column="location" property="location"/>
+        <result column="start_time" property="startTime"/>
+        <result column="end_time" property="endTime"/>
+        <result column="expected_participants" property="expectedParticipants"/>
+        <result column="apply_amount" property="applyAmount"/>
+        <result column="approved_amount" property="approvedAmount"/>
+        <result column="actual_amount" property="actualAmount"/>
+        <result column="status" property="status"/>
+        <result column="current_handler_id" property="currentHandlerId"/>
+        <result column="current_handler_name" property="currentHandlerName"/>
+        <result column="version" property="version"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <!-- 数据范围：ADMIN 全平台；REVIEWER 所指导社团 + 本人所属社团；STUDENT 仅本人 -->
+    <sql id="dataScope">
+        <choose>
+            <when test="role == 'STUDENT'">
+                AND a.applicant_id = #{userId}
+            </when>
+            <when test="role == 'REVIEWER'">
+                AND (
+                    c.advisor_user_id = #{userId}
+                    <if test="userClubId != null">OR a.club_id = #{userClubId}</if>
+                )
+            </when>
+            <otherwise>
+                AND 1 = 1
+            </otherwise>
+        </choose>
+    </sql>
+
+    <sql id="listColumns">
+        a.id, a.activity_no, a.title, a.category, a.club_id, c.name AS club_name,
+        a.applicant_id, u.real_name AS applicant_name, a.location, a.start_time, a.end_time,
+        a.expected_participants, a.apply_amount, a.approved_amount, a.actual_amount,
+        a.status, a.current_handler_id, h.real_name AS current_handler_name,
+        a.version, a.created_at, a.updated_at
+    </sql>
+
+    <select id="selectActivityPage" resultMap="ActivityVOMap">
+        SELECT
+        <include refid="listColumns"/>
+        FROM activity a
+        JOIN club c ON c.id = a.club_id
+        JOIN sys_user u ON u.id = a.applicant_id
+        LEFT JOIN sys_user h ON h.id = a.current_handler_id
+        WHERE a.deleted = 0
+        <include refid="dataScope"/>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (a.title LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR a.activity_no LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR a.location LIKE CONCAT('%', #{q.keyword}, '%'))
+        </if>
+        <if test="q.status != null and q.status != ''">
+            AND a.status = #{q.status}
+        </if>
+        <if test="q.statusList != null and q.statusList != ''">
+            AND a.status IN
+            <foreach collection="q.statusList.split(',')" item="st" open="(" separator="," close=")">
+                #{st}
+            </foreach>
+        </if>
+        <if test="q.clubId != null">
+            AND a.club_id = #{q.clubId}
+        </if>
+        <if test="q.category != null and q.category != ''">
+            AND a.category = #{q.category}
+        </if>
+        <if test="q.startDate != null and q.startDate != ''">
+            AND a.start_time &gt;= STR_TO_DATE(CONCAT(#{q.startDate}, ' 00:00:00'), '%Y-%m-%d %H:%i:%s')
+        </if>
+        <if test="q.endDate != null and q.endDate != ''">
+            AND a.start_time &lt; DATE_ADD(STR_TO_DATE(CONCAT(#{q.endDate}, ' 00:00:00'), '%Y-%m-%d %H:%i:%s'), INTERVAL 1 DAY)
+        </if>
+        <if test="q.onlyMine != null and q.onlyMine == true">
+            AND a.applicant_id = #{userId}
+        </if>
+        ORDER BY a.created_at DESC, a.id DESC
+    </select>
+
+    <select id="selectActivityVoById" resultMap="ActivityVOMap">
+        SELECT
+        <include refid="listColumns"/>
+        FROM activity a
+        JOIN club c ON c.id = a.club_id
+        JOIN sys_user u ON u.id = a.applicant_id
+        LEFT JOIN sys_user h ON h.id = a.current_handler_id
+        WHERE a.deleted = 0 AND a.id = #{id}
+    </select>
+
+    <update id="casUpdateStatus">
+        UPDATE activity
+        SET status = #{toStatus},
+            version = version + 1
+        <if test="approvedAmount != null">, approved_amount = #{approvedAmount}</if>
+        <if test="actualAmount != null">, actual_amount = #{actualAmount}</if>
+        <if test="clearHandler">, current_handler_id = NULL</if>
+        <if test="!clearHandler and handlerId != null">, current_handler_id = #{handlerId}</if>
+        WHERE id = #{id}
+          AND status = #{fromStatus}
+          AND version = #{fromVersion}
+          AND deleted = 0
+    </update>
+
+    <select id="selectMaxSeqByPrefix" resultType="java.lang.Integer">
+        SELECT IFNULL(MAX(CAST(RIGHT(activity_no, 4) AS UNSIGNED)), 0)
+        FROM activity
+        WHERE activity_no LIKE CONCAT(#{prefix}, '%')
+    </select>
+
+    <select id="countByStatus" resultType="long">
+        SELECT COUNT(*) FROM activity WHERE deleted = 0
+        <if test="status != null and status != ''">AND status = #{status}</if>
+        <if test="clubId != null">AND club_id = #{clubId}</if>
+    </select>
+</mapper>
