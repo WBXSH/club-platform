@@ -1,0 +1,101 @@
+# 教学简化：单副本 + RWO 卷 + Recreate（RWO 卷不能滚动更新，必须先停旧 Pod）
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: g01-mysql
+  namespace: enterprise-g01
+  labels:
+    app: g01-mysql
+    project: g01
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: g01-mysql
+  template:
+    metadata:
+      labels:
+        app: g01-mysql
+        project: g01
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0.36
+          imagePullPolicy: IfNotPresent
+          args: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: g01-secret
+                  key: mysql-root-password
+            - name: MYSQL_DATABASE
+              value: ctts_g01
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: g01-secret
+                  key: db-user
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: g01-secret
+                  key: db-password
+            - name: TZ
+              value: Asia/Shanghai
+          ports:
+            - containerPort: 3306
+              name: mysql
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+            - name: initdb
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p$MYSQL_ROOT_PASSWORD --silent"]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p$MYSQL_ROOT_PASSWORD --silent"]
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: g01-mysql-pvc
+        - name: initdb
+          configMap:
+            name: g01-mysql-init
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: g01-mysql
+  namespace: enterprise-g01
+  labels:
+    app: g01-mysql
+    project: g01
+spec:
+  type: ClusterIP
+  selector:
+    app: g01-mysql
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306

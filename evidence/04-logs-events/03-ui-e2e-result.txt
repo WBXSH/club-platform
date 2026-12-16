@@ -1,0 +1,48 @@
+=== G01 前端端到端冒烟测试 ===
+时间: 2026-11-06 03:47:07
+baseUrl: http://127.0.0.1:4173
+
+PASS | 未登录访问受保护页面被重定向到登录页 | http://127.0.0.1:4173/login?redirect=/activities
+PASS | 登录页携带 redirect 参数 | http://127.0.0.1:4173/login?redirect=/activities
+     截图: docs/screenshots/01-login.png
+PASS | 学生登录成功进入工作台
+PASS | 学生菜单包含 我的活动 | 工作台 活动管理 结项报销 数据统计 个人中心
+PASS | 学生菜单不含 经费审批
+     截图: docs/screenshots/02-dashboard-student.png
+PASS | 学生活动列表有数据 | 行数=3
+     截图: docs/screenshots/03-activity-list-student.png
+PASS | 详情页展示基本信息
+PASS | 详情页展示审批时间线
+     截图: docs/screenshots/04-activity-detail.png
+PASS | 新增申请表单渲染
+     截图: docs/screenshots/05-activity-form.png
+PASS | 统计页展示经费使用率 | 经费使用率（核心） 21 % 实际 ¥4,200.00 / 预算 ¥20,000.00
+PASS | 统计页指标卡数量 | 实际=4
+     截图: docs/screenshots/06-statistics-student.png
+PASS | 个人中心展示资料表单
+     截图: docs/screenshots/07-profile.png
+PASS | 学生访问用户管理被守卫拦到 403 | http://127.0.0.1:4173/403?from=/users
+     截图: docs/screenshots/08-403.png
+PASS | 管理员菜单包含 经费审批
+PASS | 管理员菜单包含 结项审批
+PASS | 管理员菜单包含 用户管理
+     截图: docs/screenshots/09-dashboard-admin.png
+PASS | 经费审批列表有数据 | 行数=2
+     截图: docs/screenshots/10-approval-fund.png
+     截图: docs/screenshots/11-approval-review.png
+     截图: docs/screenshots/12-approval-settlement.png
+PASS | 管理员统计页经费使用率非零 | 经费使用率（核心） 27.75 % 实际 ¥33,300.00 / 预算 ¥120,000.00
+     截图: docs/screenshots/13-statistics-admin.png
+PASS | 社团管理页可访问
+     截图: docs/screenshots/14-clubs.png
+PASS | 用户管理页可访问
+     截图: docs/screenshots/15-users.png
+PASS | 审核员菜单包含 待我审核
+PASS | 审核员菜单不含 经费审批
+     截图: docs/screenshots/16-approval-review-teacher.png
+PASS | 未匹配路由落到 404
+PASS | student02 工作台有待办数据 | 行数=2
+     截图: docs/screenshots/17-dashboard-student02-todo.png
+
+=== 汇总：24/24 通过 ===
+控制台无错误

@@ -1,0 +1,46 @@
+# 本机替代方案：MinIO 以「集群外服务」方式接入（Docker Hub 拉不到 minio/minio 镜像时使用）
+#
+# 背景：k8s/09-minio.yaml 需要 minio/minio:RELEASE.2024-10-13T13-34-11Z 镜像，
+# 本机网络无法从 Docker Hub 或可用镜像源拉取该镜像；为不改动 09-minio.yaml 的规范形态，
+# 这里用「无 selector 的 Service + 手工 Endpoints」把宿主机的 MinIO 映射成集群内的 g01-minio。
+#
+# 前置：宿主机已运行 MinIO（G01-project/scripts/start-minio.ps1），监听 0.0.0.0:9000。
+# 192.168.65.254 是 minikube 节点内 host.minikube.internal 的地址（Docker Desktop 网关），
+# 若你的环境不同，用 `minikube ssh -- getent hosts host.minikube.internal` 查到后替换。
+#
+# 用法：kubectl apply -f k8s/local/minio-external.yaml
+# 注意：kubectl apply -f k8s/ 不会递归子目录，因此不会和 09-minio.yaml 的 Service 冲突。
+apiVersion: v1
+kind: Service
+metadata:
+  name: g01-minio
+  namespace: enterprise-g01
+  labels:
+    app: g01-minio
+    project: g01
+spec:
+  type: ClusterIP
+  ports:
+    - name: api
+      port: 9000
+      targetPort: 9000
+    - name: console
+      port: 9001
+      targetPort: 9001
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: g01-minio
+  namespace: enterprise-g01
+  labels:
+    app: g01-minio
+    project: g01
+subsets:
+  - addresses:
+      - ip: 192.168.65.254
+    ports:
+      - name: api
+        port: 9000
+      - name: console
+        port: 9001

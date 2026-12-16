@@ -1,0 +1,121 @@
+name: g01
+
+services:
+  mysql:
+    image: mysql:8.0.36
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ctts_g01
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      TZ: Asia/Shanghai
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    networks:
+      g01-net:
+        aliases: [g01-mysql]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    networks:
+      g01-net:
+        aliases: [g01-redis]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  minio:
+    image: minio/minio:RELEASE.2024-10-13T13-34-11Z
+    # 默认不启动：本机 Docker Hub 拉不到 minio 镜像时，用宿主机 minio.exe 提供 9000 端口。
+    # 需要容器化 MinIO 时执行 docker compose --profile minio up -d，并把 MINIO_ENDPOINT 设为 http://g01-minio:9000
+    profiles: ["minio"]
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
+      TZ: Asia/Shanghai
+    volumes:
+      - minio-data:/data
+    # 不向宿主机暴露任何端口：9000 API / 9001 控制台仅用于 g01-net 内部访问，
+    # 与“Compose 只对外暴露 Frontend 端口”的交付要求一致。
+    networks:
+      g01-net:
+        aliases: [g01-minio]
+
+  backend:
+    image: g01-api:v1
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DB_HOST: g01-mysql
+      DB_PORT: "3306"
+      DB_NAME: ctts_g01
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRE_HOURS: "24"
+      SPRING_PROFILES_ACTIVE: prod
+      TZ: Asia/Shanghai
+      # 注册布隆过滤器 / 验证码 / 分布式锁依赖 Redis
+      REDIS_HOST: g01-redis
+      REDIS_PORT: "6379"
+      # 票据文件存 MinIO；bucket 由后端启动时自动创建
+      # 默认指向宿主机 MinIO；启用 minio profile 时在 .env 里改为 http://g01-minio:9000
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://host.docker.internal:9000}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      MINIO_BUCKET: g01-receipts
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      g01-net:
+        aliases: [g01-backend]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  frontend:
+    image: g01-web:v1
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [g01-net]
+
+networks:
+  g01-net:
+    driver: bridge
+
+volumes:
+  mysql-data:
+  minio-data:
+  redis-data:

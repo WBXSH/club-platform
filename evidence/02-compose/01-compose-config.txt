@@ -1,0 +1,145 @@
+== G01 Compose 配置校验 ==
+采集时间: 2026-12-15 14:49:08 (Asia/Shanghai)
+命令: docker compose config
+来源: G01 开发机 Docker 28.3.3
+脱敏说明: MySQL 根密码、应用库密码、JWT 密钥、MinIO 密码已替换为 <REDACTED_...>
+
+name: g01
+services:
+  backend:
+    build:
+      context: E:\大三上企业课作业\作业代码\G01-project\backend
+      dockerfile: Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+        required: true
+      redis:
+        condition: service_healthy
+        required: true
+    environment:
+      DB_HOST: g01-mysql
+      DB_NAME: ctts_g01
+      DB_PASSWORD: <REDACTED_DB_PASSWORD>
+      DB_PORT: "3306"
+      DB_USER: ctts_g01
+      JWT_EXPIRE_HOURS: "24"
+      JWT_SECRET: <REDACTED_JWT_SECRET>
+      MINIO_ACCESS_KEY: <REDACTED_MINIO_PASSWORD>
+      MINIO_BUCKET: g01-receipts
+      MINIO_ENDPOINT: http://host.docker.internal:9000
+      MINIO_SECRET_KEY: <REDACTED_MINIO_PASSWORD>
+      REDIS_HOST: g01-redis
+      REDIS_PORT: "6379"
+      SPRING_PROFILES_ACTIVE: prod
+      TZ: Asia/Shanghai
+    extra_hosts:
+      - host.docker.internal=host-gateway
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -qO- http://127.0.0.1:8080/api/health || exit 1
+      timeout: 5s
+      interval: 15s
+      retries: 5
+      start_period: 1m0s
+    image: g01-api:v1
+    networks:
+      g01-net:
+        aliases:
+          - g01-backend
+    restart: unless-stopped
+  frontend:
+    build:
+      context: E:\大三上企业课作业\作业代码\G01-project\frontend
+      dockerfile: Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+        required: true
+    image: g01-web:v1
+    networks:
+      g01-net: null
+    ports:
+      - mode: ingress
+        target: 80
+        published: "8081"
+        protocol: tcp
+    restart: unless-stopped
+  mysql:
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_DATABASE: ctts_g01
+      MYSQL_PASSWORD: <REDACTED_DB_PASSWORD>
+      MYSQL_ROOT_PASSWORD: <REDACTED_MYSQL_ROOT_PASSWORD>
+      MYSQL_USER: ctts_g01
+      TZ: Asia/Shanghai
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent
+      timeout: 5s
+      interval: 10s
+      retries: 10
+      start_period: 40s
+    image: mysql:8.0.36
+    networks:
+      g01-net:
+        aliases:
+          - g01-mysql
+    restart: unless-stopped
+    volumes:
+      - type: volume
+        source: mysql-data
+        target: /var/lib/mysql
+        volume: {}
+      - type: bind
+        source: E:\大三上企业课作业\作业代码\G01-project\database\schema.sql
+        target: /docker-entrypoint-initdb.d/01-schema.sql
+        read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: E:\大三上企业课作业\作业代码\G01-project\database\seed.sql
+        target: /docker-entrypoint-initdb.d/02-seed.sql
+        read_only: true
+        bind:
+          create_host_path: true
+  redis:
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+    healthcheck:
+      test:
+        - CMD
+        - redis-cli
+        - ping
+      timeout: 3s
+      interval: 10s
+      retries: 5
+      start_period: 10s
+    image: redis:7-alpine
+    networks:
+      g01-net:
+        aliases:
+          - g01-redis
+    restart: unless-stopped
+    volumes:
+      - type: volume
+        source: redis-data
+        target: /data
+        volume: {}
+networks:
+  g01-net:
+    name: g01_g01-net
+    driver: bridge
+volumes:
+  mysql-data:
+    name: g01_mysql-data
+  redis-data:
+    name: g01_redis-data
+
+退出码: 0

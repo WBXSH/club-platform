@@ -1,0 +1,79 @@
+== G01 手动扩缩容（frontend 2 → 3 → 2） ==
+采集时间: 2026-12-15 15:28:55 (Asia/Shanghai)
+说明: 手动 scale 只改 frontend，不触碰 HPA 管理的 backend；Endpoints 随 Ready Pod 数量变化。
+
+### 变更前
+[$t] kubectl -n enterprise-g01 get deploy/g01-frontend -o wide
+NAME           READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES       SELECTOR
+g01-frontend   2/2     2            2           16m   web          g01-web:v1   app=g01-frontend
+[exit=0]
+
+### 变更前 Pod
+[$t] kubectl -n enterprise-g01 get pods -l app=g01-frontend -o wide
+NAME                            READY   STATUS    RESTARTS   AGE   IP            NODE       NOMINATED NODE   READINESS GATES
+g01-frontend-7cf8d77959-d9hwk   1/1     Running   0          16m   10.244.0.69   minikube   <none>           <none>
+g01-frontend-7cf8d77959-nxmz4   1/1     Running   0          16m   10.244.0.68   minikube   <none>           <none>
+[exit=0]
+
+### 手动扩容 2 → 3
+[$t] kubectl -n enterprise-g01 scale deploy/g01-frontend --replicas=3
+deployment.apps/g01-frontend scaled
+[exit=0]
+
+### 等待 3 副本 Ready
+[$t] kubectl -n enterprise-g01 rollout status deploy/g01-frontend --timeout=180s
+Waiting for deployment "g01-frontend" rollout to finish: 2 of 3 updated replicas are available...
+deployment "g01-frontend" successfully rolled out
+[exit=0]
+
+### 扩容后 Deployment
+[$t] kubectl -n enterprise-g01 get deploy/g01-frontend -o wide
+NAME           READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES       SELECTOR
+g01-frontend   3/3     3            3           16m   web          g01-web:v1   app=g01-frontend
+[exit=0]
+
+### 扩容后 Pod 与 Endpoints
+[$t] kubectl -n enterprise-g01 get pods -l app=g01-frontend -o wide
+NAME                            READY   STATUS    RESTARTS   AGE   IP            NODE       NOMINATED NODE   READINESS GATES
+g01-frontend-7cf8d77959-d9hwk   1/1     Running   0          16m   10.244.0.69   minikube   <none>           <none>
+g01-frontend-7cf8d77959-h2bqq   1/1     Running   0          12s   10.244.0.77   minikube   <none>           <none>
+g01-frontend-7cf8d77959-nxmz4   1/1     Running   0          16m   10.244.0.68   minikube   <none>           <none>
+[exit=0]
+
+### 扩容后 Service Endpoints
+[$t] kubectl -n enterprise-g01 get endpoints g01-frontend
+NAME           ENDPOINTS                                      AGE
+g01-frontend   10.244.0.68:80,10.244.0.69:80,10.244.0.77:80   16m
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+[exit=0]
+
+### 手动缩容 3 → 2
+[$t] kubectl -n enterprise-g01 scale deploy/g01-frontend --replicas=2
+deployment.apps/g01-frontend scaled
+[exit=0]
+
+### 等待 2 副本 Ready
+[$t] kubectl -n enterprise-g01 rollout status deploy/g01-frontend --timeout=180s
+deployment "g01-frontend" successfully rolled out
+[exit=0]
+
+### 缩容后 Deployment
+[$t] kubectl -n enterprise-g01 get deploy/g01-frontend -o wide
+NAME           READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES       SELECTOR
+g01-frontend   2/2     2            2           16m   web          g01-web:v1   app=g01-frontend
+[exit=0]
+
+### 缩容后 Pod 与 Endpoints
+[$t] kubectl -n enterprise-g01 get pods -l app=g01-frontend -o wide
+NAME                            READY   STATUS        RESTARTS   AGE   IP            NODE       NOMINATED NODE   READINESS GATES
+g01-frontend-7cf8d77959-d9hwk   1/1     Running       0          16m   10.244.0.69   minikube   <none>           <none>
+g01-frontend-7cf8d77959-h2bqq   1/1     Terminating   0          12s   10.244.0.77   minikube   <none>           <none>
+g01-frontend-7cf8d77959-nxmz4   1/1     Running       0          16m   10.244.0.68   minikube   <none>           <none>
+[exit=0]
+
+### 缩容后 Service Endpoints
+[$t] kubectl -n enterprise-g01 get endpoints g01-frontend
+NAME           ENDPOINTS                       AGE
+g01-frontend   10.244.0.68:80,10.244.0.69:80   16m
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+[exit=0]

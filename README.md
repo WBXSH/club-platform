@@ -6,18 +6,18 @@
 
 - 后端：Java 21（JDK 22 编译、`--release 21` 字节码）+ Spring Boot 3.3.3 + MyBatis-Plus 3.5.7 + MySQL 8.0 + Redis（Redisson 布隆过滤器/分布式锁）+ MinIO（票据对象存储）
 - 前端：Vue 3 + Vite 5 + Element Plus + Pinia + Vue Router + Axios（纯静态产物，接口一律相对路径 `/api`）
-- 部署：Docker 多阶段镜像 + Compose 三服务 + Kubernetes（minikube/kind/k3s）+ HPA
+- 部署：Docker 多阶段镜像 + Compose（frontend/backend/mysql 核心三服务 + 后端运行依赖 Redis）+ Kubernetes（minikube/kind/k3s）+ HPA
 
 ```
 G01-project/
 ├── backend/        Spring Boot 后端（52 个接口，10 状态状态机）
 ├── frontend/       Vue3 前端（16 个路由页面，14 个可复用组件，3 个 Pinia store）
 ├── database/       schema.sql + seed.sql（空库顺序执行即可）
-├── k8s/            10 个清单文件 / 17 个对象（含 MinIO）
+├── k8s/            11 个清单文件 / 19 个对象（含 Redis、MinIO）
 ├── scripts/        压测、端到端测试、清单校验、清单生成等脚本
 ├── docs/           设计文档、操作记录、事故记录、接口导出与测试证据
 ├── evidence/       七组运行证据
-├── compose.yaml    三服务 + 自定义网络 + 具名卷 + healthcheck
+├── compose.yaml    核心三服务 + 运行依赖 Redis + 自定义网络 + 具名卷 + healthcheck
 ├── .env.example    环境变量模板
 └── README.md
 ```
@@ -131,8 +131,8 @@ npm run build      # 产物在 dist/，可直接放 Nginx
 | `DB_PORT` | 端口 | `3306` |
 | `DB_NAME` | 库名 | `ctts_g01` |
 | `DB_USER` | 账号 | `root` |
-| `DB_PASSWORD` | 密码 | 空 |
-| `JWT_SECRET` | JWT 密钥，**≥32 字节**；prod 无默认值，缺失即启动失败 | dev 有弱默认值 |
+| `DB_PASSWORD` | 密码 | 无（必须注入） |
+| `JWT_SECRET` | JWT 密钥，**≥32 字节**；dev/prod 均无默认值，缺失即启动失败 | 无（必须注入） |
 | `JWT_EXPIRE_HOURS` | Token 有效期 | `24` |
 | `SPRING_PROFILES_ACTIVE` | `dev` / `prod` | `dev` |
 | `REDIS_HOST` / `REDIS_PORT` | Redis 地址（布隆过滤器/分布式锁/验证码） | `127.0.0.1` / `6379` |
@@ -149,8 +149,8 @@ npm run build      # 产物在 dist/，可直接放 Nginx
 | `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | MinIO 凭据 | `minioadmin`（仅 dev） |
 | `MINIO_BUCKET` | 票据 bucket，启动时自动创建 | `g01-receipts` |
 
-> 生产环境（`prod`）的 `application-prod.yml` 对 `DB_*` 与 `JWT_SECRET` **不提供默认值**，
-> 未注入时启动失败，避免弱密钥或误连本地库上线。
+> `application-dev.yml` 与 `application-prod.yml` 对 `DB_PASSWORD`、`JWT_SECRET` **都不提供有效默认值**，
+> 未注入时启动失败，避免弱密钥、误连本地库或把真实口令打进镜像。
 
 ---
 
@@ -160,16 +160,21 @@ npm run build      # 产物在 dist/，可直接放 Nginx
 cp .env.example .env      # 修改其中的密码与 JWT 密钥；.env 已被 .gitignore 忽略
 docker compose config     # 语法与变量替换检查
 docker compose up -d --build
-docker compose ps         # 三个服务 healthy / running
+docker compose ps         # mysql / redis / backend / frontend 四个服务 healthy
 curl -i http://localhost:8081/api/health
 ```
 
-- 仅把 **frontend 映射到宿主 8081**，backend 8080 与 mysql 3306 不对宿主暴露
+- 仅把 **frontend 映射到宿主 8081**，backend 8080、mysql 3306、redis 6379 不对宿主暴露
 - 自定义网络 `g01-net`，backend 网络别名 `g01-backend`，与前端 `nginx.conf` 中的
   `proxy_pass http://g01-backend:8080` 一致，因此 **同一份前端镜像在 compose 与 K8s 中都能解析后端**
 - 具名卷 `mysql-data` 保证容器重建后数据不丢；`docker compose down -v` 才会清空
-- 票据文件存 MinIO 桶 `g01-receipts`（具名卷 `minio-data`），容器重建后仍可预览/下载
-- MinIO 控制台映射到 `http://localhost:9001`（账号密码来自 `.env` 的 `MINIO_ACCESS_KEY/SECRET_KEY`）
+- `redis` 服务是后端的硬依赖（注册布隆过滤器、验证码、分布式锁），healthcheck 用 `redis-cli ping`
+- 票据文件存 MinIO 桶 `g01-receipts`；后端启动时自动创建 bucket
+- `minio` 服务放在 `minio` profile 下（本机 Docker Hub 拉不到该镜像时默认不启动），默认由宿主机
+  `minio.exe` 在 9000 端口提供存储，backend 经 `host.docker.internal:9000` 访问，启动脚本：
+  `powershell -File .\scripts\start-minio.ps1`
+- 需要容器化 MinIO 时：`docker compose --profile minio up -d`，并在 `.env` 里设置
+  `MINIO_ENDPOINT=http://g01-minio:9000`
 
 > 票据存储说明：文件与元数据都在 MinIO，不再写服务器本地目录；后端启动时自动创建 bucket。
 > K8s 部署同样只需把 `MINIO_ENDPOINT` 指向集群内/外部 MinIO，多副本天然共享。
@@ -203,12 +208,13 @@ kubectl -n enterprise-g01 create secret generic g01-secret \
   --from-literal=minio-root-user='minioadmin' \
   --from-literal=minio-root-password='MinIO密码'
 
-# 3) 按 00→09 顺序 apply（先存储、MySQL 与 MinIO，再 backend，最后 frontend）
+# 3) 按 00→10 顺序 apply（先存储、MySQL、Redis，再 backend，最后 frontend）
 kubectl apply -f k8s/00-namespace.yaml
 kubectl apply -f k8s/01-configmap.yaml
 kubectl apply -f k8s/03-mysql-pv-pvc.yaml
 kubectl apply -f k8s/04-mysql.yaml
 kubectl -n enterprise-g01 rollout status deploy/g01-mysql --timeout=180s
+kubectl apply -f k8s/10-redis.yaml
 kubectl apply -f k8s/09-minio.yaml
 kubectl -n enterprise-g01 rollout status deploy/g01-minio --timeout=180s
 kubectl apply -f k8s/05-backend.yaml
@@ -220,8 +226,15 @@ kubectl apply -f k8s/08-hpa.yaml
 # 4) 验证
 kubectl -n enterprise-g01 get deploy,svc,ep,pvc -o wide
 kubectl -n enterprise-g01 get pods
-curl -H "Host: g01.course.local" http://$(minikube ip)/api/health
+# NodePort 在 Windows 宿主机不可直达，用 port-forward 验证 Ingress 路由
+kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8082:80
+curl -H "Host: g01.course.local" http://127.0.0.1:8082/api/health
 ```
+
+> 离线/内网环境（Docker Hub、registry.k8s.io 不可达）时，把基础镜像从国内源拉取后用
+> `minikube image load` 预载，`kubectl apply -f k8s/` 不递归子目录，`k8s/local/` 下是本机替代方案：
+> `minio-external.yaml`（MinIO 跑在宿主机）、`ingress-admission-jobs.yaml`（去掉镜像 digest 固定）。
+> 该场景的完整步骤与验证结果见 `docs/k8s-local-deployment.md`。
 
 `/etc/hosts` 增加：`<集群入口IP> g01.course.local`。
 
@@ -248,7 +261,9 @@ curl -H "Host: g01.course.local" http://$(minikube ip)/api/health
 | 票据上传/预览 E2E | `node scripts/ui-receipt-test.mjs` | 11/11 通过（上传→移除→重传→审批预览→下载），截图 `25~27-receipt-*.png` |
 | Compose 语法 | `docker compose config` | 无报错，变量已替换 |
 | K8s 清单 | `node scripts/check-k8s.mjs` | 32/32 通过 |
-| K8s 服务端校验 | `kubectl apply --dry-run=client -f k8s/` | 需要可达集群 |
+| K8s 服务端校验 | `kubectl apply --dry-run=client -f k8s/` | 通过，19 个对象（`evidence/03-k8s-deploy/03-kubectl-dry-run.txt`） |
+| Compose 运行证据 | `docker compose up -d --build` 等 | 见 `evidence/02-compose/`，已真实启动并验证卷持久化 |
+| 发布 / 回滚 / HPA / F1 | `evidence/05-release-rollback`、`06-hpa`、`07-incident` | 已真实执行并留存命令输出 |
 
 ---
 
@@ -272,3 +287,23 @@ curl -H "Host: g01.course.local" http://$(minikube ip)/api/health
 | `k8s/01-configmap.yaml` | 由 `scripts/gen-k8s-configmap.mjs` 从 SQL 生成，勿手改 |
 
 文档见 `docs/`：需求、前端设计、数据库设计、运行手册、操作记录、事故记录、业务流程记录、分工表、AI 使用说明。
+
+---
+
+## 8. 答辩与报告
+
+| 文件 | 说明 |
+|---|---|
+| `G01-社团活动与经费申请平台-演示视频.mp4` | 原项目演示视频（3 分 17 秒，业务主流程） |
+| `G01-Docker云原生答辩-5分钟.mp4` | Docker 课程答辩视频（5 分 36 秒，1920×1080，中文旁白）：镜像、Compose、K8s、发布回滚、HPA、F1、证据链 |
+| `G01-社团活动与经费申请平台-答辩.pptx` | 原综合答辩演示 21 页（业务与全课程设计） |
+| `G01-社团活动与经费申请平台-Docker云原生答辩.pptx` | Docker 课程专用答辩 16 页：镜像、Compose、K8s、发布回滚、HPA、F1、证据链 |
+| `课程设计报告.docx` | 论文格式课程设计报告（45 页）：封面、中英文摘要、目录、10 章正文、参考文献、致谢、附录；第 6 章含真实 Docker/K8s 运行截图与数据，第 8 章为真实 F1 演练 |
+| `课程设计报告（论文格式）.pdf` | 论文格式报告的 PDF 预览版（目录页码与当前排版一致） |
+| `docs/contribution-table.md` | 成员分工表：陈俊哲（组长）、包博文、余海翔 |
+| `docs/docker-defense-prep.md` | Docker 答辩复习提纲：概念题、项目追问、HPA 四类排查、F2–F5 迁移话术 |
+| `docs/docker-video-script.md` | Docker 答辩视频口播稿 |
+
+分工主线：陈俊哲负责后端状态机与经费事务、JWT 鉴权、K8s 部署与发布回滚；包博文负责前端页面与组件、统计看板、Compose / Nginx 编排；余海翔负责数据库与种子数据、审批三页、账号安全与票据存储、故障演练与文档。
+
+> Docker 课程提交时请使用 **`G01-社团活动与经费申请平台-Docker云原生答辩.pptx`** 和 **`G01-Docker云原生答辩-5分钟.mp4`**；原 `...-答辩.pptx` 与 `...-演示视频.mp4` 是前期综合版本。

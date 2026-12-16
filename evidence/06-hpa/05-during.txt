@@ -1,0 +1,260 @@
+== HPA 压测期间副本数与指标变化 ==
+采集时间: 2026-12-15 15:22:56 (Asia/Shanghai)
+命令: 每 5 秒 kubectl -n enterprise-g01 get hpa ; get pods -l app=g01-backend -o wide ; 每 30 秒 top pods
+来源: minikube 集群 enterprise-g01 命名空间
+
+### 2026-12-15 15:20:21
+NAME              REFERENCE                TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 2%/60%   2         4         2          8m8s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          2m47s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          3m23s   10.244.0.73   minikube   <none>           <none>
+NAME                           CPU(cores)   MEMORY(bytes)   
+g01-backend-7d9578d465-h8hxt   6m           264Mi           
+g01-backend-7d9578d465-htsqm   5m           266Mi
+### 2026-12-15 15:20:27
+NAME              REFERENCE                TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 2%/60%   2         4         2          8m13s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          2m53s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          3m29s   10.244.0.73   minikube   <none>           <none>
+
+### 2026-12-15 15:20:32
+NAME              REFERENCE                TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 2%/60%   2         4         2          8m19s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          2m58s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          3m34s   10.244.0.73   minikube   <none>           <none>
+
+### 2026-12-15 15:20:37
+NAME              REFERENCE                TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 2%/60%   2         4         2          8m24s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          3m3s    10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          3m39s   10.244.0.73   minikube   <none>           <none>
+
+### 2026-12-15 15:20:42
+NAME              REFERENCE                TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 2%/60%   2         4         2          8m29s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          3m8s    10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          3m44s   10.244.0.73   minikube   <none>           <none>
+
+### 2026-12-15 15:20:48
+NAME              REFERENCE                TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 2%/60%   2         4         2          8m35s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          3m14s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          3m50s   10.244.0.73   minikube   <none>           <none>
+
+### 2026-12-15 15:20:53
+NAME              REFERENCE                TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 2%/60%   2         4         2          8m40s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          3m19s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          3m55s   10.244.0.73   minikube   <none>           <none>
+NAME                           CPU(cores)   MEMORY(bytes)   
+g01-backend-7d9578d465-h8hxt   259m         298Mi           
+g01-backend-7d9578d465-htsqm   255m         301Mi
+### 2026-12-15 15:20:59
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 102%/60%   2         4         2          8m45s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          3m25s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          4m1s    10.244.0.73   minikube   <none>           <none>
+
+### 2026-12-15 15:21:04
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 102%/60%   2         4         2          8m51s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          3m30s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          4m6s    10.244.0.73   minikube   <none>           <none>
+
+### 2026-12-15 15:21:09
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 102%/60%   2         4         2          8m56s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          3m35s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          4m11s   10.244.0.73   minikube   <none>           <none>
+
+### 2026-12-15 15:21:14
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 102%/60%   2         4         2          9m1s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   0/1     Running   0          1s      10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          3m40s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          4m16s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   0/1     Running   0          1s      10.244.0.75   minikube   <none>           <none>
+
+### 2026-12-15 15:21:20
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 102%/60%   2         4         2          9m7s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   0/1     Running   0          7s      10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          3m46s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          4m22s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   0/1     Running   0          7s      10.244.0.75   minikube   <none>           <none>
+
+### 2026-12-15 15:21:25
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 102%/60%   2         4         2          9m12s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   0/1     Running   0          12s     10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          3m51s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          4m27s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   0/1     Running   0          12s     10.244.0.75   minikube   <none>           <none>
+NAME                           CPU(cores)   MEMORY(bytes)   
+g01-backend-7d9578d465-h8hxt   259m         298Mi           
+g01-backend-7d9578d465-htsqm   255m         301Mi
+### 2026-12-15 15:21:31
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 102%/60%   2         4         4          9m17s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   0/1     Running   0          18s     10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          3m57s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          4m33s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   0/1     Running   0          18s     10.244.0.75   minikube   <none>           <none>
+
+### 2026-12-15 15:21:36
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 102%/60%   2         4         4          9m23s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   0/1     Running   0          23s     10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          4m2s    10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          4m38s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   0/1     Running   0          23s     10.244.0.75   minikube   <none>           <none>
+
+### 2026-12-15 15:21:41
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 102%/60%   2         4         4          9m28s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   0/1     Running   0          28s     10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          4m7s    10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          4m43s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   0/1     Running   0          28s     10.244.0.75   minikube   <none>           <none>
+
+### 2026-12-15 15:21:46
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 102%/60%   2         4         4          9m33s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   1/1     Running   0          33s     10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          4m12s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          4m48s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   1/1     Running   0          33s     10.244.0.75   minikube   <none>           <none>
+
+### 2026-12-15 15:21:52
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 102%/60%   2         4         4          9m39s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   1/1     Running   0          39s     10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          4m18s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          4m54s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   1/1     Running   0          39s     10.244.0.75   minikube   <none>           <none>
+
+### 2026-12-15 15:21:57
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 102%/60%   2         4         4          9m44s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   1/1     Running   0          44s     10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          4m23s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          4m59s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   1/1     Running   0          44s     10.244.0.75   minikube   <none>           <none>
+NAME                           CPU(cores)   MEMORY(bytes)   
+g01-backend-7d9578d465-g4t65   431m         275Mi           
+g01-backend-7d9578d465-h8hxt   488m         317Mi           
+g01-backend-7d9578d465-htsqm   482m         317Mi           
+g01-backend-7d9578d465-t75qv   470m         273Mi
+### 2026-12-15 15:22:03
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 194%/60%   2         4         4          9m49s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   1/1     Running   0          49s     10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          4m28s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          5m4s    10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   1/1     Running   0          49s     10.244.0.75   minikube   <none>           <none>
+
+### 2026-12-15 15:22:08
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 194%/60%   2         4         4          9m55s
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   1/1     Running   0          55s     10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          4m34s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          5m10s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   1/1     Running   0          55s     10.244.0.75   minikube   <none>           <none>
+
+### 2026-12-15 15:22:13
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 194%/60%   2         4         4          10m
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   1/1     Running   0          60s     10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          4m39s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          5m15s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   1/1     Running   0          60s     10.244.0.75   minikube   <none>           <none>
+
+### 2026-12-15 15:22:18
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 194%/60%   2         4         4          10m
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   1/1     Running   0          65s     10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          4m44s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          5m20s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   1/1     Running   0          65s     10.244.0.75   minikube   <none>           <none>
+
+### 2026-12-15 15:22:24
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 194%/60%   2         4         4          10m
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   1/1     Running   0          71s     10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          4m50s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          5m26s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   1/1     Running   0          71s     10.244.0.75   minikube   <none>           <none>
+
+### 2026-12-15 15:22:29
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 194%/60%   2         4         4          10m
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   1/1     Running   0          76s     10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          4m55s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          5m31s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   1/1     Running   0          76s     10.244.0.75   minikube   <none>           <none>
+NAME                           CPU(cores)   MEMORY(bytes)   
+g01-backend-7d9578d465-g4t65   431m         275Mi           
+g01-backend-7d9578d465-h8hxt   488m         317Mi           
+g01-backend-7d9578d465-htsqm   482m         317Mi           
+g01-backend-7d9578d465-t75qv   470m         273Mi
+### 2026-12-15 15:22:35
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 194%/60%   2         4         4          10m
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   1/1     Running   0          82s     10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          5m1s    10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          5m37s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   1/1     Running   0          82s     10.244.0.75   minikube   <none>           <none>
+
+### 2026-12-15 15:22:40
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 194%/60%   2         4         4          10m
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   1/1     Running   0          87s     10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          5m6s    10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          5m42s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   1/1     Running   0          87s     10.244.0.75   minikube   <none>           <none>
+
+### 2026-12-15 15:22:45
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 194%/60%   2         4         4          10m
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   1/1     Running   0          92s     10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          5m11s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          5m47s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   1/1     Running   0          92s     10.244.0.75   minikube   <none>           <none>
+
+### 2026-12-15 15:22:51
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 194%/60%   2         4         4          10m
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   1/1     Running   0          97s     10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          5m16s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          5m52s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   1/1     Running   0          97s     10.244.0.75   minikube   <none>           <none>
+

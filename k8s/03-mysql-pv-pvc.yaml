@@ -1,0 +1,34 @@
+# PV 是集群级资源，不写 namespace
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: g01-mysql-pv
+  labels:
+    project: g01
+    app: g01-mysql
+spec:
+  capacity:
+    storage: 5Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: g01-local
+  hostPath:
+    path: /data/g01-mysql
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: g01-mysql-pvc
+  namespace: enterprise-g01
+  labels:
+    project: g01
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: g01-local
+  volumeName: g01-mysql-pv
+  resources:
+    requests:
+      storage: 5Gi

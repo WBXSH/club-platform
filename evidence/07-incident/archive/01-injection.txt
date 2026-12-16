@@ -1,0 +1,22 @@
+== INC-G01-001 F1 注入：DB_HOST=g01-mysql-x ==
+采集时间: 2026-12-15 15:31:18 (Asia/Shanghai)
+来源: minikube 集群 enterprise-g01 命名空间
+说明: ConfigMap 修改后旧 Pod 不会自动读取，删除旧 Pod 强制重建；这是本组本次故障演练的真实注入步骤。
+
+### 故障注入前 Pod
+NAME                           READY   STATUS    RESTARTS   AGE   IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          13m   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          14m   10.244.0.73   minikube   <none>           <none>
+
+### 故障注入前 /api/health
+HTTP 200
+{"code":200,"message":"success","data":{"status":"UP","db":"UP","service":"g01-club-platform","time":"2026-12-15T15:31:17.873891932"},"timestamp":1797319877873}
+### 注入：修改 ConfigMap DB_HOST=g01-mysql-x
+configmap/g01-config patched
+
+[exit=0]
+### 删除旧 Backend Pod，让副本以错误配置重建
+pod "g01-backend-7d9578d465-h8hxt" deleted
+pod "g01-backend-7d9578d465-htsqm" deleted
+
+[exit=0]

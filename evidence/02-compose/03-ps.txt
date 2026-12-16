@@ -1,0 +1,12 @@
+== G01 Compose 服务状态 ==
+采集时间: 2026-12-15 14:49:12 (Asia/Shanghai)
+命令: docker compose ps -a
+来源: G01 开发机 Docker 28.3.3
+
+NAME             IMAGE            COMMAND                  SERVICE    CREATED         STATUS                   PORTS
+g01-backend-1    g01-api:v1       "java -XX:MaxRAMPerc…"   backend    4 minutes ago   Up 4 minutes (healthy)   8080/tcp
+g01-frontend-1   g01-web:v1       "/docker-entrypoint.…"   frontend   4 minutes ago   Up 4 minutes (healthy)   0.0.0.0:8081->80/tcp, [::]:8081->80/tcp
+g01-mysql-1      mysql:8.0.36     "docker-entrypoint.s…"   mysql      2 minutes ago   Up 2 minutes (healthy)   3306/tcp, 33060/tcp
+g01-redis-1      redis:7-alpine   "docker-entrypoint.s…"   redis      2 weeks ago     Up 4 minutes (healthy)   6379/tcp
+
+退出码: 0

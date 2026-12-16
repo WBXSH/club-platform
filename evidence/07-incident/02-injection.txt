@@ -1,0 +1,23 @@
+== INC-G01-001 F1 注入：Backend 启动命令错误 ==
+采集时间: 2026-12-15 15:45:31 (Asia/Shanghai)
+命令: kubectl patch deployment ...; kubectl scale deploy/g01-backend --replicas=0; kubectl scale ... --replicas=2
+来源: minikube 集群 enterprise-g01 命名空间
+说明: 故障命令把 ENTRYPOINT 覆盖为 `java -jar /app/app-missing.jar`，该 jar 不存在；先 scale 0 再 scale 2，确保没有旧副本继续服务。
+
+### patch: 覆盖容器启动命令
+deployment.apps/g01-backend patched
+
+[exit=0]
+### scale 0：清掉旧副本，避免旧 Pod 掩盖故障
+deployment.apps/g01-backend scaled
+
+[exit=0]
+### scale 2：以错误启动命令拉起两个副本
+deployment.apps/g01-backend scaled
+
+[exit=0]
+### 拉起后 Pod
+NAME                          READY   STATUS              RESTARTS   AGE   IP       NODE       NOMINATED NODE   READINESS GATES
+g01-backend-8bb694dc4-4dqc7   0/1     ContainerCreating   0          0s    <none>   minikube   <none>           <none>
+g01-backend-8bb694dc4-p7gw4   0/1     ContainerCreating   0          0s    <none>   minikube   <none>           <none>
+

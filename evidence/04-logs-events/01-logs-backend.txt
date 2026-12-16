@@ -1,0 +1,24 @@
+== Backend 日志（带时间戳） ==
+采集时间: 2026-12-15 15:13:08 (Asia/Shanghai)
+命令: kubectl -n enterprise-g01 logs g01-backend-7d9578d465-6wn9l --timestamps --tail=100
+来源: minikube 集群 enterprise-g01 命名空间
+
+2026-12-15T07:10:41.623325904Z 
+2026-12-15T07:10:41.623390289Z   .   ____          _            __ _ _
+2026-12-15T07:10:41.623394707Z  /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+2026-12-15T07:10:41.623396972Z ( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+2026-12-15T07:10:41.623399056Z  \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+2026-12-15T07:10:41.623401010Z   '  |____| .__|_| |_|_| |_\__, | / / / /
+2026-12-15T07:10:41.623403094Z  =========|_|==============|___/=/_/_/_/
+2026-12-15T07:10:41.623405017Z 
+2026-12-15T07:10:41.708440047Z  :: Spring Boot ::                (v3.3.3)
+2026-12-15T07:10:41.708445267Z 
+2026-12-15T07:10:41.913070440Z 2026-12-15 15:10:41.912 [main] INFO  com.g01.club.ClubApplication - Starting ClubApplication v1.0.0 using Java 21.0.13.1 with PID 1 (/app/app.jar started by app in /app)
+2026-12-15T07:10:41.913704397Z 2026-12-15 15:10:41.913 [main] INFO  com.g01.club.ClubApplication - The following 1 profile is active: "prod"
+2026-12-15T07:10:50.710475097Z 2026-12-15 15:10:50.709 [main] INFO  com.g01.club.security.JwtUtil - JWT 初始化完成，有效期 24 小时
+2026-12-15T07:11:01.907765275Z 2026-12-15 15:11:01.907 [main] INFO  c.g.c.s.storage.MinioObjectStorage - MinIO 初始化完成 endpoint=minio://g01-receipts bucket=g01-receipts
+2026-12-15T07:11:02.608875323Z 2026-12-15 15:11:02.608 [main] INFO  c.g.c.service.impl.FileServiceImpl - 票据存储初始化完成 storage=minio://g01-receipts maxSize=20MB
+2026-12-15T07:11:06.626370690Z 2026-12-15 15:11:06.626 [main] INFO  com.g01.club.ClubApplication - Started ClubApplication in 26.611 seconds (process running for 28.717)
+2026-12-15T07:11:08.214713959Z 2026-12-15 15:11:08.214 [main] INFO  c.g.c.config.BloomFilterWarmUpRunner - 注册布隆过滤器预热完成：12 个用户名，耗时 1198 ms
+
+退出码: 0

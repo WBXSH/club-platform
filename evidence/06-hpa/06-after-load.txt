@@ -1,0 +1,17 @@
+== 压测刚结束状态 ==
+采集时间: 2026-12-15 15:22:56 (Asia/Shanghai)
+命令: kubectl -n enterprise-g01 get hpa ; get pods -l app=g01-backend -o wide ; top pods
+来源: minikube 集群 enterprise-g01 命名空间
+
+NAME              REFERENCE                TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 194%/60%   2         4         4          10m
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-g4t65   1/1     Running   0          103s    10.244.0.76   minikube   <none>           <none>
+g01-backend-7d9578d465-h8hxt   1/1     Running   0          5m22s   10.244.0.74   minikube   <none>           <none>
+g01-backend-7d9578d465-htsqm   1/1     Running   0          5m58s   10.244.0.73   minikube   <none>           <none>
+g01-backend-7d9578d465-t75qv   1/1     Running   0          103s    10.244.0.75   minikube   <none>           <none>
+NAME                           CPU(cores)   MEMORY(bytes)   
+g01-backend-7d9578d465-g4t65   498m         305Mi           
+g01-backend-7d9578d465-h8hxt   366m         324Mi           
+g01-backend-7d9578d465-htsqm   377m         324Mi           
+g01-backend-7d9578d465-t75qv   495m         310Mi

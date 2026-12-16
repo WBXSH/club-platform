@@ -1,0 +1,75 @@
+== G01 回滚与恢复基线 ==
+采集时间: 2026-12-15 15:18:10 (Asia/Shanghai)
+
+### 执行 rollout undo
+[$t] kubectl -n enterprise-g01 rollout undo deploy/g01-backend
+deployment.apps/g01-backend rolled back
+[exit=0]
+
+### 等待回滚完成
+[$t] kubectl -n enterprise-g01 rollout status deploy/g01-backend --timeout=240s
+deployment "g01-backend" successfully rolled out
+[exit=0]
+
+### 回滚后：Pod 与镜像
+[$t] kubectl -n enterprise-g01 get pods -l app=g01-backend -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image,READY:.status.containerStatuses[0].ready,RESTARTS:.status.containerStatuses[0].restartCount
+NAME                           IMAGE                  READY   RESTARTS
+g01-backend-75f9f97c5b-jlt6f   g01-api:v2             true    0
+g01-backend-75f9f97c5b-p4r5g   g01-api:v2             true    0
+g01-backend-7fdb48b47-fmkm9    g01-api:v9-not-exist   false   0
+[exit=0]
+
+### rollout history
+[$t] kubectl -n enterprise-g01 rollout history deploy/g01-backend
+deployment.apps/g01-backend 
+REVISION  CHANGE-CAUSE
+1         g01-api:v1 初始发布：状态机与 REST API
+3         g01-api:v9-not-exist 异常发布：不存在的镜像标签
+4         g01-api:v9-not-exist 异常发布：不存在的镜像标签
+[exit=0]
+
+### 回滚后：ReplicaSet
+[$t] kubectl -n enterprise-g01 get rs -l app=g01-backend -o custom-columns=NAME:.metadata.name,DESIRED:.spec.replicas,CURRENT:.status.replicas,READY:.status.readyReplicas,IMAGE:.spec.template.spec.containers[0].image
+NAME                     DESIRED   CURRENT   READY    IMAGE
+g01-backend-75f9f97c5b   2         2         2        g01-api:v2
+g01-backend-7d9578d465   0         0         <none>   g01-api:v1
+g01-backend-7fdb48b47    0         0         <none>   g01-api:v9-not-exist
+[exit=0]
+
+### 恢复基线：记录 change-cause
+[$t] kubectl -n enterprise-g01 annotate deploy g01-backend kubernetes.io/change-cause=g01-api:v1 恢复：异常回滚后恢复到稳定基线 --overwrite
+deployment.apps/g01-backend annotated
+[exit=0]
+
+### 恢复基线：set image v1
+[$t] kubectl -n enterprise-g01 set image deploy/g01-backend api=g01-api:v1
+deployment.apps/g01-backend image updated
+[exit=0]
+
+### 等待 v1 恢复完成
+[$t] kubectl -n enterprise-g01 rollout status deploy/g01-backend --timeout=240s
+Waiting for deployment "g01-backend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "g01-backend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "g01-backend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "g01-backend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "g01-backend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "g01-backend" rollout to finish: 1 old replicas are pending termination...
+deployment "g01-backend" successfully rolled out
+[exit=0]
+
+### 最终：Pod 与镜像
+[$t] kubectl -n enterprise-g01 get pods -l app=g01-backend -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image,READY:.status.containerStatuses[0].ready,RESTARTS:.status.containerStatuses[0].restartCount
+NAME                           IMAGE        READY   RESTARTS
+g01-backend-75f9f97c5b-jlt6f   g01-api:v2   true    0
+g01-backend-7d9578d465-h8hxt   g01-api:v1   true    0
+g01-backend-7d9578d465-htsqm   g01-api:v1   true    0
+[exit=0]
+
+### 最终 rollout history
+[$t] kubectl -n enterprise-g01 rollout history deploy/g01-backend
+deployment.apps/g01-backend 
+REVISION  CHANGE-CAUSE
+3         g01-api:v9-not-exist 异常发布：不存在的镜像标签
+4         g01-api:v1 恢复：异常回滚后恢复到稳定基线
+5         g01-api:v1 恢复：异常回滚后恢复到稳定基线
+[exit=0]

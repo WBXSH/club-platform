@@ -1,0 +1,130 @@
+== INC-G01-001 F1 现象与证据：CrashLoopBackOff ==
+采集时间: 2026-12-15 15:45:40 (Asia/Shanghai)
+命令: kubectl get pods; kubectl describe pod; kubectl logs; kubectl logs --previous; kubectl get events
+来源: minikube 集群 enterprise-g01 命名空间
+说明: `kubectl get pods` 显示 CrashLoopBackOff；describe 显示 Last State / Restart Count 与探针配置；logs 显示容器启动失败原因；/api/health 此时不可用。
+
+### CrashLoopBackOff 检测
+已检测到
+
+### 故障期间 /api/health
+HTTP 503
+<html>
+<head><title>503 Service Temporarily Unavailable</title></head>
+<body>
+<center><h1>503 Service Temporarily Unavailable</h1></center>
+<hr><center>nginx</center>
+</body>
+</html>
+
+### 故障 Pod
+NAME                          READY   STATUS             RESTARTS     AGE   IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-8bb694dc4-4dqc7   0/1     CrashLoopBackOff   1 (7s ago)   8s    10.244.0.84   minikube   <none>           <none>
+g01-backend-8bb694dc4-p7gw4   0/1     CrashLoopBackOff   1 (7s ago)   8s    10.244.0.83   minikube   <none>           <none>
+
+### describe 故障 Pod
+Name:             g01-backend-8bb694dc4-4dqc7
+Namespace:        enterprise-g01
+Priority:         0
+Service Account:  default
+Node:             minikube/192.168.49.2
+Start Time:       Tue, 15 Dec 2026 15:45:31 +0800
+Labels:           app=g01-backend
+                  pod-template-hash=8bb694dc4
+                  project=g01
+Annotations:      <none>
+Status:           Running
+IP:               10.244.0.84
+IPs:
+  IP:           10.244.0.84
+Controlled By:  ReplicaSet/g01-backend-8bb694dc4
+Containers:
+  api:
+    Container ID:  containerd://195a14b29d4af80439c67088e9461f1b47d2aa167b9de1cee6cf008f011322e4
+    Image:         g01-api:v1
+    Image ID:      sha256:646e48e211276dd6877f2c60225aa79c629e2f4cdf42d6462314c9eb9ff64f36
+    Port:          8080/TCP
+    Host Port:     0/TCP
+    Command:
+      /bin/sh
+      -c
+      java -jar /app/app-missing.jar
+    State:          Waiting
+      Reason:       CrashLoopBackOff
+    Last State:     Terminated
+      Reason:       Error
+      Exit Code:    1
+      Started:      Tue, 15 Dec 2026 15:45:32 +0800
+      Finished:     Tue, 15 Dec 2026 15:45:32 +0800
+    Ready:          False
+    Restart Count:  1
+    Limits:
+      cpu:     500m
+      memory:  1Gi
+    Requests:
+      cpu:      250m
+      memory:   512Mi
+    Liveness:   http-get http://:8080/api/health delay=60s timeout=1s period=20s #success=1 #failure=3
+    Readiness:  http-get http://:8080/api/health delay=30s timeout=1s period=10s #success=1 #failure=3
+    Startup:    http-get http://:8080/api/health delay=15s timeout=1s period=5s #success=1 #failure=24
+    Environment Variables from:
+      g01-config  ConfigMap  Optional: false
+    Environment:
+      DB_USER:           <set to the key 'db-user' in secret 'g01-secret'>      Optional: false
+      DB_PASSWORD:       <set to the key 'db-password' in secret 'g01-secret'>  Optional: false
+      JWT_SECRET:        <set to the key 'jwt-secret' in secret 'g01-secret'>   Optional: false
+      MINIO_ENDPOINT:    http://g01-minio:9000
+      MINIO_ACCESS_KEY:  <set to the key 'minio-root-user' in secret 'g01-secret'>      Optional: false
+      MINIO_SECRET_KEY:  <set to the key 'minio-root-password' in secret 'g01-secret'>  Optional: false
+      MINIO_BUCKET:      g01-receipts
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-7f2f6 (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       False 
+  ContainersReady             False 
+  PodScheduled                True 
+Volumes:
+  kube-api-access-7f2f6:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    ConfigMapOptional:       <nil>
+    DownwardAPI:             true
+QoS Class:                   Burstable
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type     Reason     Age              From               Message
+  ----     ------     ----             ----               -------
+  Normal   Scheduled  8s               default-scheduler  Successfully assigned enterprise-g01/g01-backend-8bb694dc4-4dqc7 to minikube
+  Normal   Pulled     7s (x2 over 8s)  kubelet            Container image "g01-api:v1" already present on machine and can be accessed by the pod
+  Normal   Created    7s (x2 over 8s)  kubelet            Container created
+  Normal   Started    7s (x2 over 8s)  kubelet            Container started
+  Warning  BackOff    3s (x2 over 6s)  kubelet            Back-off restarting failed container api in pod g01-backend-8bb694dc4-4dqc7_enterprise-g01(7f616e48-ad9f-40d8-84c0-fb089103cf06)
+
+### 当前容器日志
+Error: Unable to access jarfile /app/app-missing.jar
+
+### 上一容器日志（--previous）
+Error: Unable to access jarfile /app/app-missing.jar
+
+### 故障 Pod Events
+LAST SEEN   TYPE      REASON      OBJECT                            MESSAGE
+9s          Normal    Scheduled   pod/g01-backend-8bb694dc4-4dqc7   Successfully assigned enterprise-g01/g01-backend-8bb694dc4-4dqc7 to minikube
+8s          Normal    Pulled      pod/g01-backend-8bb694dc4-4dqc7   Container image "g01-api:v1" already present on machine and can be accessed by the pod
+8s          Normal    Created     pod/g01-backend-8bb694dc4-4dqc7   Container created
+8s          Normal    Started     pod/g01-backend-8bb694dc4-4dqc7   Container started
+4s          Warning   BackOff     pod/g01-backend-8bb694dc4-4dqc7   Back-off restarting failed container api in pod g01-backend-8bb694dc4-4dqc7_enterprise-g01(7f616e48-ad9f-40d8-84c0-fb089103cf06)
+
+### Deployment 状态
+NAME          READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES       SELECTOR
+g01-backend   0/2     2            0           47m   api          g01-api:v1   app=g01-backend
+
+### HPA（Pod 未就绪时指标会 unknown）
+NAME              REFERENCE                TARGETS              MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: <unknown>/60%   2         4         0          33m
+

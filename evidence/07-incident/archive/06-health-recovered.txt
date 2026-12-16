@@ -1,0 +1,3 @@
+GET /api/health -> 200 {"code":200,"message":"success","data":{"status":"UP","db":"UP","service":"g01-club-platform","time":"2026-11-06T11:37:24.559556900"},"timestamp":1793936244560}
+POST /api/auth/login -> 200 code=200 token=yes role=ADMIN
+修复时间: 2026-11-06 11:37:24

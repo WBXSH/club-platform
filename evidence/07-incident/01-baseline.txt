@@ -1,0 +1,16 @@
+== INC-G01-001 注入前基线 ==
+采集时间: 2026-12-15 15:44:25 (Asia/Shanghai)
+命令: kubectl get pods; curl /api/health; POST /api/auth/login
+来源: minikube 集群 enterprise-g01 命名空间
+
+### 注入前 Pod
+NAME                           READY   STATUS    RESTARTS   AGE   IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-4zgcv   1/1     Running   0          62s   10.244.0.80   minikube   <none>           <none>
+g01-backend-7d9578d465-k6zxg   1/1     Running   0          62s   10.244.0.81   minikube   <none>           <none>
+
+### 注入前 /api/health
+HTTP 200
+{"code":200,"message":"success","data":{"status":"UP","db":"UP","service":"g01-club-platform","time":"2026-12-15T15:44:24.672823979"},"timestamp":1797320664672}
+### 注入前登录
+HTTP 200
+{"code":200,"message":"登录成功","data":{"token":"<REDACTED_JWT>","tokenType":"Bearer","expiresIn":86400,"userInfo":{"id":10,"username":"admin01","realName":"团委张","studentNo":null,"r

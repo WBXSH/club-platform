@@ -1,0 +1,13 @@
+== HPA 压测脚本输出 ==
+采集时间: 2026-12-15 15:22:56 (Asia/Shanghai)
+命令: $env:DURATION=150; $env:CONCURRENCY=40; $env:LOGIN_RATIO=0.35; node scripts/hpa-load.mjs
+来源: minikube 集群 enterprise-g01 命名空间
+
+== G01 HPA 压测开始 2026-12-15T07:20:21.421Z ==
+target=http://127.0.0.1:18081 host=g01.course.local duration=150s concurrency=40 loginRatio=0.35
+== G01 HPA 压测结束 2026-12-15T07:22:52.286Z ==
+elapsed=150.9s total=6387 rps=42.3
+login=2247 ok=2247 query=4140 ok=4140 errors=0
+观察：kubectl -n enterprise-g01 get hpa ; kubectl -n enterprise-g01 get pods ; kubectl -n enterprise-g01 top pods
+
+exit=0

@@ -1,0 +1,95 @@
+== G01 redis 日志（带时间戳） ==
+采集时间: 2026-12-15 14:49:13 (Asia/Shanghai)
+命令: docker compose logs --timestamps redis
+来源: G01 开发机 Docker 28.3.3
+
+redis-1  | 2026-12-01T00:40:09.045794977Z 1:C 01 Dec 2026 00:40:09.045 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+redis-1  | 2026-12-01T00:40:09.045832169Z 1:C 01 Dec 2026 00:40:09.045 * Redis version=7.4.12, bits=64, commit=00000000, modified=0, pid=1, just started
+redis-1  | 2026-12-01T00:40:09.045835585Z 1:C 01 Dec 2026 00:40:09.045 * Configuration loaded
+redis-1  | 2026-12-01T00:40:09.046044239Z 1:M 01 Dec 2026 00:40:09.045 * monotonic clock: POSIX clock_gettime
+redis-1  | 2026-12-01T00:40:09.046609042Z 1:M 01 Dec 2026 00:40:09.046 * Running mode=standalone, port=6379.
+redis-1  | 2026-12-01T00:40:09.047007333Z 1:M 01 Dec 2026 00:40:09.046 * Server initialized
+redis-1  | 2026-12-01T00:40:09.050660288Z 1:M 01 Dec 2026 00:40:09.050 * Creating AOF base file appendonly.aof.1.base.rdb on server start
+redis-1  | 2026-12-01T00:40:09.054300850Z 1:M 01 Dec 2026 00:40:09.054 * Creating AOF incr file appendonly.aof.1.incr.aof on server start
+redis-1  | 2026-12-01T00:40:09.054322192Z 1:M 01 Dec 2026 00:40:09.054 * Ready to accept connections tcp
+redis-1  | 2026-12-01T00:45:10.076311814Z 1:M 01 Dec 2026 00:45:10.075 * 100 changes in 300 seconds. Saving...
+redis-1  | 2026-12-01T00:45:10.076748826Z 1:M 01 Dec 2026 00:45:10.076 * Background saving started by pid 195
+redis-1  | 2026-12-01T00:45:10.107285318Z 195:C 01 Dec 2026 00:45:10.107 * DB saved on disk
+redis-1  | 2026-12-01T00:45:10.107702584Z 195:C 01 Dec 2026 00:45:10.107 * Fork CoW for RDB: current 0 MB, peak 0 MB, average 0 MB
+redis-1  | 2026-12-01T00:45:10.177361785Z 1:M 01 Dec 2026 00:45:10.177 * Background saving terminated with success
+redis-1  | 2026-12-01T00:45:43.312328430Z 1:signal-handler (1796085943) Received SIGTERM scheduling shutdown...
+redis-1  | 2026-12-01T00:45:43.333153321Z 1:M 01 Dec 2026 00:45:43.332 * User requested shutdown...
+redis-1  | 2026-12-01T00:45:43.333191796Z 1:M 01 Dec 2026 00:45:43.332 * Calling fsync() on the AOF file.
+redis-1  | 2026-12-01T00:45:43.333301152Z 1:M 01 Dec 2026 00:45:43.333 * Saving the final RDB snapshot before exiting.
+redis-1  | 2026-12-01T00:45:43.337270308Z 1:M 01 Dec 2026 00:45:43.337 * DB saved on disk
+redis-1  | 2026-12-01T00:45:43.337295006Z 1:M 01 Dec 2026 00:45:43.337 # Redis is now ready to exit, bye bye...
+redis-1  | 2026-12-02T11:42:31.683008759Z 1:C 02 Dec 2026 11:42:31.682 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+redis-1  | 2026-12-02T11:42:31.683421630Z 1:C 02 Dec 2026 11:42:31.682 * Redis version=7.4.12, bits=64, commit=00000000, modified=0, pid=1, just started
+redis-1  | 2026-12-02T11:42:31.683440877Z 1:C 02 Dec 2026 11:42:31.682 * Configuration loaded
+redis-1  | 2026-12-02T11:42:31.683453912Z 1:M 02 Dec 2026 11:42:31.683 * monotonic clock: POSIX clock_gettime
+redis-1  | 2026-12-02T11:42:31.684835458Z 1:M 02 Dec 2026 11:42:31.684 * Running mode=standalone, port=6379.
+redis-1  | 2026-12-02T11:42:31.685388790Z 1:M 02 Dec 2026 11:42:31.685 * Server initialized
+redis-1  | 2026-12-02T11:42:31.686318120Z 1:M 02 Dec 2026 11:42:31.686 * Reading RDB base file on AOF loading...
+redis-1  | 2026-12-02T11:42:31.686326266Z 1:M 02 Dec 2026 11:42:31.686 * Loading RDB produced by version 7.4.12
+redis-1  | 2026-12-02T11:42:31.686329783Z 1:M 02 Dec 2026 11:42:31.686 * RDB age 126142 seconds
+redis-1  | 2026-12-02T11:42:31.686332718Z 1:M 02 Dec 2026 11:42:31.686 * RDB memory usage when created 0.90 Mb
+redis-1  | 2026-12-02T11:42:31.686345042Z 1:M 02 Dec 2026 11:42:31.686 * RDB is base AOF
+redis-1  | 2026-12-02T11:42:31.686347657Z 1:M 02 Dec 2026 11:42:31.686 * Done loading RDB, keys loaded: 0, keys expired: 0.
+redis-1  | 2026-12-02T11:42:31.686818089Z 1:M 02 Dec 2026 11:42:31.686 * DB loaded from base file appendonly.aof.1.base.rdb: 0.001 seconds
+redis-1  | 2026-12-02T11:42:31.688069092Z 1:M 02 Dec 2026 11:42:31.687 * DB loaded from incr file appendonly.aof.1.incr.aof: 0.001 seconds
+redis-1  | 2026-12-02T11:42:31.688079282Z 1:M 02 Dec 2026 11:42:31.687 * DB loaded from append only file: 0.002 seconds
+redis-1  | 2026-12-02T11:42:31.688082578Z 1:M 02 Dec 2026 11:42:31.688 * Opening AOF incr file appendonly.aof.1.incr.aof on server start
+redis-1  | 2026-12-02T11:42:31.688085323Z 1:M 02 Dec 2026 11:42:31.688 * Ready to accept connections tcp
+redis-1  | 2026-12-02T11:47:32.084961113Z 1:M 02 Dec 2026 11:47:32.084 * 100 changes in 300 seconds. Saving...
+redis-1  | 2026-12-02T11:47:32.086913445Z 1:M 02 Dec 2026 11:47:32.086 * Background saving started by pid 196
+redis-1  | 2026-12-02T11:47:32.094537370Z 196:C 02 Dec 2026 11:47:32.094 * DB saved on disk
+redis-1  | 2026-12-02T11:47:32.095105501Z 196:C 02 Dec 2026 11:47:32.094 * Fork CoW for RDB: current 0 MB, peak 0 MB, average 0 MB
+redis-1  | 2026-12-02T11:47:32.187775536Z 1:M 02 Dec 2026 11:47:32.187 * Background saving terminated with success
+redis-1  | 2026-12-02T12:51:20.831419393Z 1:signal-handler (1796215880) Received SIGTERM scheduling shutdown...
+redis-1  | 2026-12-02T12:51:20.921096822Z 1:M 02 Dec 2026 12:51:20.920 * User requested shutdown...
+redis-1  | 2026-12-02T12:51:20.921561842Z 1:M 02 Dec 2026 12:51:20.921 * Calling fsync() on the AOF file.
+redis-1  | 2026-12-02T12:51:20.921998566Z 1:M 02 Dec 2026 12:51:20.921 * Saving the final RDB snapshot before exiting.
+redis-1  | 2026-12-02T12:51:20.931170818Z 1:M 02 Dec 2026 12:51:20.931 * DB saved on disk
+redis-1  | 2026-12-02T12:51:20.931422254Z 1:M 02 Dec 2026 12:51:20.931 # Redis is now ready to exit, bye bye...
+redis-1  | 2026-12-02T12:51:42.639335926Z 1:C 02 Dec 2026 12:51:42.639 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+redis-1  | 2026-12-02T12:51:42.639374471Z 1:C 02 Dec 2026 12:51:42.639 * Redis version=7.4.12, bits=64, commit=00000000, modified=0, pid=1, just started
+redis-1  | 2026-12-02T12:51:42.639378047Z 1:C 02 Dec 2026 12:51:42.639 * Configuration loaded
+redis-1  | 2026-12-02T12:51:42.639725258Z 1:M 02 Dec 2026 12:51:42.639 * monotonic clock: POSIX clock_gettime
+redis-1  | 2026-12-02T12:51:42.642699708Z 1:M 02 Dec 2026 12:51:42.642 * Running mode=standalone, port=6379.
+redis-1  | 2026-12-02T12:51:42.643233063Z 1:M 02 Dec 2026 12:51:42.643 * Server initialized
+redis-1  | 2026-12-02T12:51:42.644255240Z 1:M 02 Dec 2026 12:51:42.644 * Reading RDB base file on AOF loading...
+redis-1  | 2026-12-02T12:51:42.644616767Z 1:M 02 Dec 2026 12:51:42.644 * Loading RDB produced by version 7.4.12
+redis-1  | 2026-12-02T12:51:42.644639080Z 1:M 02 Dec 2026 12:51:42.644 * RDB age 130293 seconds
+redis-1  | 2026-12-02T12:51:42.644647657Z 1:M 02 Dec 2026 12:51:42.644 * RDB memory usage when created 0.90 Mb
+redis-1  | 2026-12-02T12:51:42.644654660Z 1:M 02 Dec 2026 12:51:42.644 * RDB is base AOF
+redis-1  | 2026-12-02T12:51:42.644676382Z 1:M 02 Dec 2026 12:51:42.644 * Done loading RDB, keys loaded: 0, keys expired: 0.
+redis-1  | 2026-12-02T12:51:42.644777989Z 1:M 02 Dec 2026 12:51:42.644 * DB loaded from base file appendonly.aof.1.base.rdb: 0.001 seconds
+redis-1  | 2026-12-02T12:51:42.646720617Z 1:M 02 Dec 2026 12:51:42.646 * DB loaded from incr file appendonly.aof.1.incr.aof: 0.002 seconds
+redis-1  | 2026-12-02T12:51:42.646731939Z 1:M 02 Dec 2026 12:51:42.646 * DB loaded from append only file: 0.003 seconds
+redis-1  | 2026-12-02T12:51:42.646738662Z 1:M 02 Dec 2026 12:51:42.646 * Opening AOF incr file appendonly.aof.1.incr.aof on server start
+redis-1  | 2026-12-02T12:51:42.646745125Z 1:M 02 Dec 2026 12:51:42.646 * Ready to accept connections tcp
+redis-1  | 2026-12-02T12:55:05.881010983Z 1:signal-handler (1796216105) Received SIGTERM scheduling shutdown...
+redis-1  | 2026-12-02T12:55:05.969504273Z 1:M 02 Dec 2026 12:55:05.969 * User requested shutdown...
+redis-1  | 2026-12-02T12:55:05.969534291Z 1:M 02 Dec 2026 12:55:05.969 * Calling fsync() on the AOF file.
+redis-1  | 2026-12-02T12:55:05.969981996Z 1:M 02 Dec 2026 12:55:05.969 * Saving the final RDB snapshot before exiting.
+redis-1  | 2026-12-02T12:55:05.974248079Z 1:M 02 Dec 2026 12:55:05.974 * DB saved on disk
+redis-1  | 2026-12-02T12:55:05.974280852Z 1:M 02 Dec 2026 12:55:05.974 # Redis is now ready to exit, bye bye...
+redis-1  | 2026-12-15T06:44:41.655100667Z 1:C 15 Dec 2026 06:44:41.654 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+redis-1  | 2026-12-15T06:44:41.655498074Z 1:C 15 Dec 2026 06:44:41.654 * Redis version=7.4.12, bits=64, commit=00000000, modified=0, pid=1, just started
+redis-1  | 2026-12-15T06:44:41.655504176Z 1:C 15 Dec 2026 06:44:41.654 * Configuration loaded
+redis-1  | 2026-12-15T06:44:41.655508805Z 1:M 15 Dec 2026 06:44:41.655 * monotonic clock: POSIX clock_gettime
+redis-1  | 2026-12-15T06:44:41.656862000Z 1:M 15 Dec 2026 06:44:41.656 * Running mode=standalone, port=6379.
+redis-1  | 2026-12-15T06:44:41.657224840Z 1:M 15 Dec 2026 06:44:41.657 * Server initialized
+redis-1  | 2026-12-15T06:44:41.658093247Z 1:M 15 Dec 2026 06:44:41.658 * Reading RDB base file on AOF loading...
+redis-1  | 2026-12-15T06:44:41.658105190Z 1:M 15 Dec 2026 06:44:41.658 * Loading RDB produced by version 7.4.12
+redis-1  | 2026-12-15T06:44:41.658108066Z 1:M 15 Dec 2026 06:44:41.658 * RDB age 1231472 seconds
+redis-1  | 2026-12-15T06:44:41.658110441Z 1:M 15 Dec 2026 06:44:41.658 * RDB memory usage when created 0.90 Mb
+redis-1  | 2026-12-15T06:44:41.658112725Z 1:M 15 Dec 2026 06:44:41.658 * RDB is base AOF
+redis-1  | 2026-12-15T06:44:41.658114949Z 1:M 15 Dec 2026 06:44:41.658 * Done loading RDB, keys loaded: 0, keys expired: 0.
+redis-1  | 2026-12-15T06:44:41.658630627Z 1:M 15 Dec 2026 06:44:41.658 * DB loaded from base file appendonly.aof.1.base.rdb: 0.001 seconds
+redis-1  | 2026-12-15T06:44:41.659882074Z 1:M 15 Dec 2026 06:44:41.659 * DB loaded from incr file appendonly.aof.1.incr.aof: 0.001 seconds
+redis-1  | 2026-12-15T06:44:41.659897113Z 1:M 15 Dec 2026 06:44:41.659 * DB loaded from append only file: 0.002 seconds
+redis-1  | 2026-12-15T06:44:41.659903736Z 1:M 15 Dec 2026 06:44:41.659 * Opening AOF incr file appendonly.aof.1.incr.aof on server start
+redis-1  | 2026-12-15T06:44:41.659927883Z 1:M 15 Dec 2026 06:44:41.659 * Ready to accept connections tcp
+
+退出码: 0

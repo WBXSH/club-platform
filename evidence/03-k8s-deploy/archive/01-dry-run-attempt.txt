@@ -1,0 +1,62 @@
+# kubectl dry-run 尝试记录（如实记录失败原因）
+
+采集时间：2026-11-06 11:33
+环境：kubectl v1.32.2（仅客户端）
+
+## 1. 前置检查：无可用集群
+
+```
+$ kubectl config get-contexts
+CURRENT   NAME   CLUSTER   AUTHINFO   NAMESPACE
+（空）
+```
+
+## 2. 尝试 `kubectl apply --dry-run=client -f k8s/`
+
+```
+$ kubectl apply --dry-run=client -f k8s/
+error validating "k8s\00-namespace.yaml": error validating data: the server could not find the
+requested resource; if you choose to ignore these errors, turn validation off with --validate=false
+error validating "k8s\01-configmap.yaml": ...（同上，其余 8 个文件一致）
+```
+
+**结论**：`--dry-run=client` 仍需向 API server 请求 OpenAPI schema 做类型校验；
+没有 kubeconfig/集群时连内置 `Namespace`/`ConfigMap` 都无法完成 resource mapping，因此该命令无法在本机通过。
+
+## 3. 再尝试 `--validate=false`
+
+```
+$ kubectl apply --dry-run=client --validate=false -f k8s/
+resource mapping not found for name: "enterprise-g01" namespace: "" from "k8s\00-namespace.yaml":
+no matches for kind "Namespace" in version "v1"
+ensure CRDs are installed first
+resource mapping not found for name: "g01-config" namespace: "enterprise-g01" from "k8s\01-configmap.yaml":
+no matches for kind "ConfigMap" in version "v1"
+（其余资源同样报 resource mapping not found）
+```
+
+**结论**：即使关闭 schema 校验，resource mapping 依然依赖 API server discovery，本机无法完成。
+
+## 4. 替代方案（已执行）
+
+由于无法用 kubectl 校验，编写 `scripts/check-k8s.mjs` 做本地清单校验：
+
+```
+$ node scripts/check-k8s.mjs
+...
+=== k8s 清单校验：28/28 通过 ===
+```
+
+完整输出见同目录 `02-manifest-check.txt`。该脚本用 YAML 解析器加载 9 个文件，
+把任务书 §8.4「自检硬指标」逐条变成断言（标签一致性、Service 端口、探针、requests、镜像 tag、
+Secret 引用、Ingress 顺序、HPA 参数、PV/PVC 参数、initdb 脚本完整性）。
+
+## 5. 有集群后的复核命令
+
+```bash
+minikube start --cpus=4 --memory=8192 --driver=docker
+minikube addons enable ingress
+kubectl apply --dry-run=client -f k8s/     # 应输出 14 个对象 created (dry run)
+kubectl apply -f k8s/
+kubectl -n enterprise-g01 get pods,svc,ep,pvc,ingress
+```

@@ -1,0 +1,49 @@
+== INC-G01-001 恢复后最终状态（安全镜像重建后复核） ==
+采集时间: 2026-12-15 16:07:43 (Asia/Shanghai)
+来源: minikube 集群 enterprise-g01
+
+NAME                            READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-764f658d9b-phqfj    1/1     Running   0          3m35s   10.244.0.90   minikube   <none>           <none>
+g01-backend-764f658d9b-wwhcv    1/1     Running   0          4m11s   10.244.0.89   minikube   <none>           <none>
+g01-frontend-7cf8d77959-d9hwk   1/1     Running   0          55m     10.244.0.69   minikube   <none>           <none>
+g01-frontend-7cf8d77959-nxmz4   1/1     Running   0          55m     10.244.0.68   minikube   <none>           <none>
+g01-mysql-7f745f98bf-5xhkg      1/1     Running   0          70m     10.244.0.64   minikube   <none>           <none>
+g01-redis-69d64959f7-67cvt      1/1     Running   0          69m     10.244.0.65   minikube   <none>           <none>
+
+NAME              REFERENCE                TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+g01-backend-hpa   Deployment/g01-backend   cpu: 3%/60%   2         4         2          55m
+
+NAME                           READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/g01-backend    2/2     2            2           69m
+deployment.apps/g01-frontend   2/2     2            2           55m
+deployment.apps/g01-mysql      1/1     1            1           70m
+deployment.apps/g01-redis      1/1     1            1           69m
+
+NAME                   TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)             AGE
+service/g01-backend    ClusterIP   10.104.181.72   <none>        8080/TCP            69m
+service/g01-frontend   ClusterIP   10.100.187.97   <none>        80/TCP              55m
+service/g01-minio      ClusterIP   10.99.110.142   <none>        9000/TCP,9001/TCP   69m
+service/g01-mysql      ClusterIP   10.110.21.209   <none>        3306/TCP            70m
+service/g01-redis      ClusterIP   10.101.45.161   <none>        6379/TCP            69m
+
+NAME                     ENDPOINTS                                 AGE
+endpoints/g01-backend    10.244.0.89:8080,10.244.0.90:8080         69m
+endpoints/g01-frontend   10.244.0.68:80,10.244.0.69:80             55m
+endpoints/g01-minio      192.168.65.254:9000,192.168.65.254:9001   69m
+endpoints/g01-mysql      10.244.0.64:3306                          70m
+endpoints/g01-redis      10.244.0.65:6379                          69m
+
+NAME                                  STATUS   VOLUME         CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/g01-mysql-pvc   Bound    g01-mysql-pv   5Gi        RWO            g01-local      <unset>                 70m
+
+NAME                                    CLASS   HOSTS              ADDRESS        PORTS   AGE
+ingress.networking.k8s.io/g01-ingress   nginx   g01.course.local   192.168.49.2   80      55m
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+
+### 后端 Pod 镜像 ID
+NAME                           IMAGE        IMAGEID
+g01-backend-764f658d9b-phqfj   g01-api:v1   sha256:136411d6f531fdcfadcda8d09262fed4d332f6626b10533e2d670a01cf5d0a7f
+g01-backend-764f658d9b-wwhcv   g01-api:v1   sha256:136411d6f531fdcfadcda8d09262fed4d332f6626b10533e2d670a01cf5d0a7f
+
+### 健康检查（kubectl exec）
+{"code":200,"message":"success","data":{"status":"UP","db":"UP","service":"g01-club-platform","time":"2026-12-15T16:07:43.422665673"},"timestamp":1797322063422}

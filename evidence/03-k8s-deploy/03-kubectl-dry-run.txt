@@ -1,0 +1,26 @@
+== G01 Kubernetes 清单客户端干跑 ==
+采集时间: 2026-12-15 14:57:21 (Asia/Shanghai)
+命令: "C:\Program Files\Docker\Docker\resources\bin\kubectl.exe" apply --dry-run=client -f k8s/
+来源: 本机 minikube 集群 / enterprise-g01 命名空间
+
+namespace/enterprise-g01 configured (dry run)
+configmap/g01-config created (dry run)
+configmap/g01-mysql-init created (dry run)
+secret/g01-secret configured (dry run)
+persistentvolume/g01-mysql-pv created (dry run)
+persistentvolumeclaim/g01-mysql-pvc created (dry run)
+deployment.apps/g01-mysql created (dry run)
+service/g01-mysql created (dry run)
+deployment.apps/g01-backend created (dry run)
+service/g01-backend created (dry run)
+deployment.apps/g01-frontend created (dry run)
+service/g01-frontend created (dry run)
+ingress.networking.k8s.io/g01-ingress created (dry run)
+horizontalpodautoscaler.autoscaling/g01-backend-hpa created (dry run)
+deployment.apps/g01-minio created (dry run)
+persistentvolumeclaim/g01-minio-pvc created (dry run)
+service/g01-minio created (dry run)
+deployment.apps/g01-redis created (dry run)
+service/g01-redis created (dry run)
+
+退出码: 0 耗时: 0.6s

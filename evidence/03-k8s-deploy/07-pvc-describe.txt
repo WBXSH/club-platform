@@ -1,0 +1,24 @@
+== G01 MySQL PVC 状态 ==
+采集时间: 2026-12-15 15:13:08 (Asia/Shanghai)
+命令: kubectl -n enterprise-g01 describe pvc g01-mysql-pvc
+来源: minikube 集群 enterprise-g01 命名空间
+
+Name:          g01-mysql-pvc
+Namespace:     enterprise-g01
+StorageClass:  g01-local
+Status:        Bound
+Volume:        g01-mysql-pv
+Labels:        project=g01
+Annotations:   pv.kubernetes.io/bind-completed: yes
+Finalizers:    [kubernetes.io/pvc-protection]
+Capacity:      5Gi
+Access Modes:  RWO
+VolumeMode:    Filesystem
+Used By:       g01-mysql-7f745f98bf-5xhkg
+Conditions:
+  Type     Status  LastProbeTime                     LastTransitionTime                Reason        Message
+  ----     ------  -----------------                 ------------------                ------        -------
+  Unused   False   Mon, 01 Jan 0001 00:00:00 +0000   Tue, 15 Dec 2026 14:57:31 +0800   PodUsingPVC   A pod is currently referencing this PVC
+Events:    <none>
+
+退出码: 0

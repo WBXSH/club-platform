@@ -1,0 +1,48 @@
+﻿kubectl : resource mapping not found for name: "enterprise-g01" namespace: "" from "k8s\\00-namespace.yaml": no matches
+ for kind "Namespace" in version "v1"
+所在位置 行:6 字符: 1
++ kubectl apply --dry-run=client --validate=false -f k8s/ 2>&1 | Out-Fi ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (resource mappin...in version "v1":String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ensure CRDs are installed first
+resource mapping not found for name: "g01-config" namespace: "enterprise-g01" from "k8s\\01-configmap.yaml": no matches
+ for kind "ConfigMap" in version "v1"
+ensure CRDs are installed first
+resource mapping not found for name: "g01-mysql-init" namespace: "enterprise-g01" from "k8s\\01-configmap.yaml": no mat
+ches for kind "ConfigMap" in version "v1"
+ensure CRDs are installed first
+resource mapping not found for name: "g01-secret" namespace: "enterprise-g01" from "k8s\\02-secret.example.yaml": no ma
+tches for kind "Secret" in version "v1"
+ensure CRDs are installed first
+resource mapping not found for name: "g01-mysql-pv" namespace: "" from "k8s\\03-mysql-pv-pvc.yaml": no matches for kind
+ "PersistentVolume" in version "v1"
+ensure CRDs are installed first
+resource mapping not found for name: "g01-mysql-pvc" namespace: "enterprise-g01" from "k8s\\03-mysql-pv-pvc.yaml": no m
+atches for kind "PersistentVolumeClaim" in version "v1"
+ensure CRDs are installed first
+resource mapping not found for name: "g01-mysql" namespace: "enterprise-g01" from "k8s\\04-mysql.yaml": no matches for 
+kind "Deployment" in version "apps/v1"
+ensure CRDs are installed first
+resource mapping not found for name: "g01-mysql" namespace: "enterprise-g01" from "k8s\\04-mysql.yaml": no matches for 
+kind "Service" in version "v1"
+ensure CRDs are installed first
+resource mapping not found for name: "g01-backend" namespace: "enterprise-g01" from "k8s\\05-backend.yaml": no matches 
+for kind "Deployment" in version "apps/v1"
+ensure CRDs are installed first
+resource mapping not found for name: "g01-backend" namespace: "enterprise-g01" from "k8s\\05-backend.yaml": no matches 
+for kind "Service" in version "v1"
+ensure CRDs are installed first
+resource mapping not found for name: "g01-frontend" namespace: "enterprise-g01" from "k8s\\06-frontend.yaml": no matche
+s for kind "Deployment" in version "apps/v1"
+ensure CRDs are installed first
+resource mapping not found for name: "g01-frontend" namespace: "enterprise-g01" from "k8s\\06-frontend.yaml": no matche
+s for kind "Service" in version "v1"
+ensure CRDs are installed first
+resource mapping not found for name: "g01-ingress" namespace: "enterprise-g01" from "k8s\\07-ingress.yaml": no matches 
+for kind "Ingress" in version "networking.k8s.io/v1"
+ensure CRDs are installed first
+resource mapping not found for name: "g01-backend-hpa" namespace: "enterprise-g01" from "k8s\\08-hpa.yaml": no matches 
+for kind "HorizontalPodAutoscaler" in version "autoscaling/v2"
+ensure CRDs are installed first

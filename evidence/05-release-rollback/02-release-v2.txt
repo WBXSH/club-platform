@@ -1,0 +1,65 @@
+== G01 发布 v1 → v2（kubectl set image） ==
+采集时间: 2026-12-15 15:15:28 (Asia/Shanghai)
+
+### 变更前：Deployment 与 Pod 镜像
+[$t] kubectl -n enterprise-g01 get deploy g01-backend -o wide
+NAME          READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES       SELECTOR
+g01-backend   2/2     2            2           16m   api          g01-api:v1   app=g01-backend
+[exit=0]
+
+### 变更前：Pod 镜像与就绪状态
+[$t] kubectl -n enterprise-g01 get pods -l app=g01-backend -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image,READY:.status.containerStatuses[0].ready,RESTARTS:.status.containerStatuses[0].restartCount
+NAME                           IMAGE        READY   RESTARTS
+g01-backend-7d9578d465-6wn9l   g01-api:v1   true    2
+g01-backend-7d9578d465-l4vtm   g01-api:v1   true    2
+[exit=0]
+
+### 记录 change-cause
+[$t] kubectl -n enterprise-g01 annotate deploy g01-backend kubernetes.io/change-cause=g01-api:v2 发布：镜像 tag 从 v1 更新到 v2 --overwrite
+deployment.apps/g01-backend annotated
+[exit=0]
+
+### 执行 set image
+[$t] kubectl -n enterprise-g01 set image deploy/g01-backend api=g01-api:v2
+deployment.apps/g01-backend image updated
+[exit=0]
+
+### 等待滚动更新完成
+[$t] kubectl -n enterprise-g01 rollout status deploy/g01-backend --timeout=240s
+Waiting for deployment "g01-backend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "g01-backend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "g01-backend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "g01-backend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "g01-backend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "g01-backend" rollout to finish: 1 old replicas are pending termination...
+deployment "g01-backend" successfully rolled out
+[exit=0]
+
+### 变更后：Deployment
+[$t] kubectl -n enterprise-g01 get deploy g01-backend -o wide
+NAME          READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES       SELECTOR
+g01-backend   2/2     2            2           17m   api          g01-api:v2   app=g01-backend
+[exit=0]
+
+### 变更后：Pod 与镜像
+[$t] kubectl -n enterprise-g01 get pods -l app=g01-backend -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image,READY:.status.containerStatuses[0].ready,RESTARTS:.status.containerStatuses[0].restartCount
+NAME                           IMAGE        READY   RESTARTS
+g01-backend-75f9f97c5b-jlt6f   g01-api:v2   true    0
+g01-backend-75f9f97c5b-p4r5g   g01-api:v2   true    0
+g01-backend-7d9578d465-l4vtm   g01-api:v1   true    2
+[exit=0]
+
+### ReplicaSet 历史
+[$t] kubectl -n enterprise-g01 get rs -l app=g01-backend -o custom-columns=NAME:.metadata.name,DESIRED:.spec.replicas,CURRENT:.status.replicas,READY:.status.readyReplicas,IMAGE:.spec.template.spec.containers[0].image
+NAME                     DESIRED   CURRENT   READY    IMAGE
+g01-backend-75f9f97c5b   2         2         2        g01-api:v2
+g01-backend-7d9578d465   0         0         <none>   g01-api:v1
+[exit=0]
+
+### rollout history
+[$t] kubectl -n enterprise-g01 rollout history deploy/g01-backend
+deployment.apps/g01-backend 
+REVISION  CHANGE-CAUSE
+1         g01-api:v2 发布：镜像 tag 从 v1 更新到 v2
+2         g01-api:v2 发布：镜像 tag 从 v1 更新到 v2
+[exit=0]

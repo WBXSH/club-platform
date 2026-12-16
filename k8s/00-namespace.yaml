@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: enterprise-g01
+  labels:
+    name: enterprise-g01
+    project: g01

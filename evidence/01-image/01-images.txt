@@ -1,0 +1,16 @@
+== G01 镜像清单 ==
+采集时间: 2026-12-15 16:06:23 (Asia/Shanghai)
+来源: Docker Desktop 28.3.3（Linux 容器）
+
+--- docker images（仅 G01）---
+g01-api:v1  136411d6f531  385MB  4 minutes ago
+g01-api:v2  f3634c05df97  385MB  4 minutes ago
+g01-web:v1  10bb992c4ae4  50MB  About an hour ago
+--- g01-api:v1 ---
+User=app Size=385195700 Created=2026-12-15T08:01:48.757957779Z
+--- g01-web:v1 ---
+User= Size=50045824 Created=2026-12-15T06:44:06.364473529Z
+--- g01-api:v2 ---
+User=app Size=385195700 Labels={"org.opencontainers.image.version":"v2"}
+--- g01-api:v1 Env（不应包含密码/JWT/Aliyun Key）---
+["PATH=/opt/java/openjdk/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin","JAVA_HOME=/opt/java/openjdk","LANG=en_US.UTF-8","LANGUAGE=en_US:en","LC_ALL=en_US.UTF-8","JAVA_VERSION=jdk-21.0.13.1+2"]

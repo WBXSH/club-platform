@@ -1,0 +1,26 @@
+== G01 Ingress 路由验证 ==
+采集时间: 2026-12-15 15:13:09 (Asia/Shanghai)
+
+入口: 本机端口转发 ingress-nginx-controller 18081 -> 80（Windows 宿主机无法直达 minikube 节点 IP，使用 port-forward 验证）
+请求1: GET http://127.0.0.1:18081/api/health  Host: g01.course.local
+HTTP 200
+{"code":200,"message":"success","data":{"status":"UP","db":"UP","service":"g01-club-platform","time":"2026-12-15T15:13:09.648768716"},"timestamp":1797318789648}
+
+请求2: GET http://127.0.0.1:18081/  Host: g01.course.local
+HTTP 200
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>社团活动平台</title>
+    <script type="module" crossorigin src="/assets/index-BK4_74FX.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/vue-CYj1RsW6.js">
+    <link rel="modulepreload" crossorigin href="/assets/element-BMlKGKCo.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-CCvEXDo3.css">
+  </head>
+  <body>
+    <div id="app"></div>
+  </body>
+</html>
+

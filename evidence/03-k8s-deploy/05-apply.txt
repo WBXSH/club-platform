@@ -1,0 +1,96 @@
+== G01 Kubernetes 实际部署（minikube） ==
+采集时间: 2026-12-15 15:12:13 (Asia/Shanghai)
+集群: minikube v1.39.0 / Kubernetes v1.37.0 / 命名空间 enterprise-g01
+说明: Secret 已按 02-secret.example.yaml 的键名在集群内真实创建，命令与值不落盘；
+      k8s/ 中的示例 Secret 不参与 apply，以免覆盖真实值。MinIO 使用宿主机实例（集群外）。
+
+### 应用 Namespace
+[$t] kubectl apply -f k8s/00-namespace.yaml
+namespace/enterprise-g01 unchanged
+[exit=0]
+
+### 核对 Secret（不显示内容）
+[$t] kubectl -n enterprise-g01 get secret g01-secret -o name
+secret/g01-secret
+[exit=0]
+
+### 应用 ConfigMap
+[$t] kubectl apply -f k8s/01-configmap.yaml
+configmap/g01-config unchanged
+configmap/g01-mysql-init unchanged
+[exit=0]
+
+### 应用 PV/PVC
+[$t] kubectl apply -f k8s/03-mysql-pv-pvc.yaml
+persistentvolume/g01-mysql-pv unchanged
+persistentvolumeclaim/g01-mysql-pvc unchanged
+[exit=0]
+
+### 应用 MySQL Deployment/Service
+[$t] kubectl apply -f k8s/04-mysql.yaml
+deployment.apps/g01-mysql unchanged
+service/g01-mysql unchanged
+[exit=0]
+
+### 等待 MySQL Ready
+[$t] kubectl -n enterprise-g01 rollout status deploy/g01-mysql --timeout=300s
+deployment "g01-mysql" successfully rolled out
+[exit=0]
+
+### 应用 Redis
+[$t] kubectl apply -f k8s/10-redis.yaml
+deployment.apps/g01-redis unchanged
+service/g01-redis unchanged
+[exit=0]
+
+### 应用集群外 MinIO Service/Endpoints
+[$t] kubectl apply -f k8s/local/minio-external.yaml
+service/g01-minio unchanged
+endpoints/g01-minio configured
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+[exit=0]
+
+### 应用 Backend Deployment/Service
+[$t] kubectl apply -f k8s/05-backend.yaml
+deployment.apps/g01-backend unchanged
+service/g01-backend unchanged
+[exit=0]
+
+### 等待 Backend Ready
+[$t] kubectl -n enterprise-g01 rollout status deploy/g01-backend --timeout=300s
+deployment "g01-backend" successfully rolled out
+[exit=0]
+
+### 应用 Frontend Deployment/Service
+[$t] kubectl apply -f k8s/06-frontend.yaml
+deployment.apps/g01-frontend created
+service/g01-frontend created
+[exit=0]
+
+### 等待 Frontend Ready
+[$t] kubectl -n enterprise-g01 rollout status deploy/g01-frontend --timeout=300s
+Waiting for deployment "g01-frontend" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "g01-frontend" rollout to finish: 1 of 2 updated replicas are available...
+deployment "g01-frontend" successfully rolled out
+[exit=0]
+
+### 应用 Ingress
+[$t] kubectl apply -f k8s/07-ingress.yaml
+ingress.networking.k8s.io/g01-ingress created
+[exit=0]
+
+### 应用 HPA
+[$t] kubectl apply -f k8s/08-hpa.yaml
+horizontalpodautoscaler.autoscaling/g01-backend-hpa created
+[exit=0]
+
+### 最终 Pod 列表
+NAME                            READY   STATUS    RESTARTS        AGE   IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-6wn9l    1/1     Running   2 (2m17s ago)   14m   10.244.0.67   minikube   <none>           <none>
+g01-backend-7d9578d465-l4vtm    1/1     Running   2 (2m17s ago)   14m   10.244.0.66   minikube   <none>           <none>
+g01-frontend-7cf8d77959-d9hwk   1/1     Running   0               12s   10.244.0.69   minikube   <none>           <none>
+g01-frontend-7cf8d77959-nxmz4   1/1     Running   0               12s   10.244.0.68   minikube   <none>           <none>
+g01-mysql-7f745f98bf-5xhkg      1/1     Running   0               14m   10.244.0.64   minikube   <none>           <none>
+g01-redis-69d64959f7-67cvt      1/1     Running   0               14m   10.244.0.65   minikube   <none>           <none>
+
+总耗时: 14.2s

@@ -1,0 +1,9 @@
+== 上一容器日志尝试（--previous） ==
+采集时间: 2026-12-15 15:13:09 (Asia/Shanghai)
+命令: kubectl -n enterprise-g01 logs g01-frontend-7cf8d77959-d9hwk --previous --timestamps
+来源: minikube 集群 enterprise-g01 命名空间
+说明: 前端 Pod 为本次新建、未发生重启；如输出 previous terminated container not found，表示无上一容器日志，属正常现象（不是命令失败）。
+
+Error from server (BadRequest): previous terminated container "web" in pod "g01-frontend-7cf8d77959-d9hwk" not found
+
+退出码: 1

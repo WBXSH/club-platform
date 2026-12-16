@@ -2,12 +2,13 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /build
 
-# 先只拷 pom，利用缓存把依赖下到镜像层；再拷源码
+# 先只拷 pom 与 .mvn（镜像配置），利用缓存把依赖下到镜像层；再拷源码
 COPY pom.xml .
-RUN mvn -B -q dependency:go-offline
+COPY .mvn .mvn
+RUN --mount=type=cache,target=/root/.m2 mvn -B -q dependency:go-offline
 
 COPY src ./src
-RUN mvn -B -q clean package -DskipTests
+RUN --mount=type=cache,target=/root/.m2 mvn -B -q clean package -DskipTests
 
 # ---------- 运行阶段：JRE + 非 root 用户 ----------
 FROM eclipse-temurin:21-jre-alpine

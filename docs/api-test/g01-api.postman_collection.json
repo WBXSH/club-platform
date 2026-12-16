@@ -1,0 +1,610 @@
+{
+  "info": {
+    "_postman_id": "g01-club-platform-collection",
+    "name": "G01 社团活动与经费申请平台",
+    "description": "覆盖主流程、异常分支与越权的接口集合。\n\n使用前先设置集合变量：\n- baseUrl: http://127.0.0.1:8080/api\n- token: 由「01 登录-学生」自动写入\n\n执行顺序：01 → 02 → 03 → 04。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 健康检查",
+      "item": [
+        {
+          "name": "健康检查",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('code=200', () => pm.expect(j.code).to.eql(200));",
+                  "pm.test('db UP', () => pm.expect(j.data.db).to.eql('UP'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 认证",
+      "item": [
+        {
+          "name": "登录-学生",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"student01\",\n  \"password\": \"123456\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const j = pm.response.json();",
+                  "pm.test('登录成功', () => pm.expect(j.code).to.eql(200));",
+                  "pm.collectionVariables.set('token', j.data.token);",
+                  "pm.collectionVariables.set('studentToken', j.data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "登录-审核员",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"teacher01\",\n  \"password\": \"123456\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('teacherToken', pm.response.json().data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "登录-管理员",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin01\",\n  \"password\": \"123456\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('adminToken', pm.response.json().data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "登录失败-错误密码",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"student01\",\n  \"password\": \"wrongpassword\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('返回 40100', () => pm.expect(pm.response.json().code).to.eql(40100));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "当前用户",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{baseUrl}}/auth/me", "host": ["{{baseUrl}}"], "path": ["auth", "me"] }
+          }
+        },
+        {
+          "name": "未带 Token 访问（应 40100）",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/auth/me", "host": ["{{baseUrl}}"], "path": ["auth", "me"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('返回 40100', () => pm.expect(pm.response.json().code).to.eql(40100));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 主流程（7 步）",
+      "item": [
+        {
+          "name": "1 创建草稿",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman 主流程活动\",\n  \"category\": \"ART\",\n  \"location\": \"测试场地\",\n  \"startTime\": \"2026-12-20 09:00:00\",\n  \"endTime\": \"2026-12-20 17:00:00\",\n  \"expectedParticipants\": 30,\n  \"description\": \"集合变量自动生成\",\n  \"applyAmount\": 1200,\n  \"items\": [\n    { \"itemName\": \"物料\", \"itemType\": \"MATERIAL\", \"amount\": 700 },\n    { \"itemName\": \"场地\", \"itemType\": \"VENUE\", \"amount\": 500 }\n  ]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/activities", "host": ["{{baseUrl}}"], "path": ["activities"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const j = pm.response.json();",
+                  "pm.test('创建成功', () => pm.expect(j.code).to.eql(200));",
+                  "pm.collectionVariables.set('activityId', j.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 提交申请",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/activities/{{activityId}}/submit",
+              "host": ["{{baseUrl}}"],
+              "path": ["activities", "{{activityId}}", "submit"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('提交成功', () => pm.expect(pm.response.json().code).to.eql(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.1 重复提交（应 40900）",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/activities/{{activityId}}/submit",
+              "host": ["{{baseUrl}}"],
+              "path": ["activities", "{{activityId}}", "submit"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('返回 40900', () => pm.expect(pm.response.json().code).to.eql(40900));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3 审核通过",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{teacherToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"action\": \"APPROVE\",\n  \"comment\": \"同意\"\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/activities/{{activityId}}/review",
+              "host": ["{{baseUrl}}"],
+              "path": ["activities", "{{activityId}}", "review"]
+            }
+          }
+        },
+        {
+          "name": "4 经费批准",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"APPROVE\",\n  \"approvedAmount\": 1200,\n  \"comment\": \"批准\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/activities/{{activityId}}/fund-approve",
+              "host": ["{{baseUrl}}"],
+              "path": ["activities", "{{activityId}}", "fund-approve"]
+            }
+          }
+        },
+        {
+          "name": "5 开始活动",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/activities/{{activityId}}/start",
+              "host": ["{{baseUrl}}"],
+              "path": ["activities", "{{activityId}}", "start"]
+            }
+          }
+        },
+        {
+          "name": "6 结束并提交结项",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actualAmount\": 1100,\n  \"invoiceCount\": 3,\n  \"summary\": \"活动完成\",\n  \"attachmentUrls\": \"/upload/a.jpg\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/activities/{{activityId}}/finish",
+              "host": ["{{baseUrl}}"],
+              "path": ["activities", "{{activityId}}", "finish"]
+            }
+          }
+        },
+        {
+          "name": "7 查结项单",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/settlements?status=PENDING&pageSize=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["settlements"],
+              "query": [
+                { "key": "status", "value": "PENDING" },
+                { "key": "pageSize", "value": "50" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const j = pm.response.json();",
+                  "const hit = (j.data.records || []).find(r => String(r.activityId) === String(pm.collectionVariables.get('activityId')));",
+                  "pm.test('结项单已生成', () => pm.expect(hit).to.not.be.undefined);",
+                  "if (hit) pm.collectionVariables.set('settlementId', hit.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8 结项审批通过",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"action\": \"PASS\",\n  \"comment\": \"票据齐全\"\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/settlements/{{settlementId}}/audit",
+              "host": ["{{baseUrl}}"],
+              "path": ["settlements", "{{settlementId}}", "audit"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('通过', () => pm.expect(pm.response.json().code).to.eql(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9 详情复查（应为 SETTLED）",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/activities/{{activityId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["activities", "{{activityId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const d = pm.response.json().data;",
+                  "pm.test('状态 SETTLED', () => pm.expect(d.activity.status).to.eql('SETTLED'));",
+                  "pm.test('日志 7 条', () => pm.expect(d.logs.length).to.eql(7));",
+                  "pm.test('审批记录 3 条', () => pm.expect(d.records.length).to.eql(3));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 异常分支",
+      "item": [
+        {
+          "name": "经费超额-批准超过单次上限（应 42200）",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"APPROVE\",\n  \"approvedAmount\": 5200,\n  \"comment\": \"测试\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/activities/6/fund-approve",
+              "host": ["{{baseUrl}}"],
+              "path": ["activities", "6", "fund-approve"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('返回 42200 或 40001', () => pm.expect([42200, 40001]).to.include(pm.response.json().code));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "经费超额驳回",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"REJECT\",\n  \"comment\": \"超额：超出单次活动上限 5000 元\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/activities/6/fund-approve",
+              "host": ["{{baseUrl}}"],
+              "path": ["activities", "6", "fund-approve"]
+            }
+          }
+        },
+        {
+          "name": "管理员取消不填原因（应 40001）",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": {
+              "raw": "{{baseUrl}}/activities/9/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": ["activities", "9", "cancel"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('返回 40001 或 40900', () => pm.expect([40001, 40900]).to.include(pm.response.json().code));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 越权校验",
+      "item": [
+        {
+          "name": "学生访问他人单据（应 40300）",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "url": { "raw": "{{baseUrl}}/activities/2", "host": ["{{baseUrl}}"], "path": ["activities", "2"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('返回 40300', () => pm.expect(pm.response.json().code).to.eql(40300));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "学生调用审核接口（应 40300）",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"action\": \"APPROVE\"\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/activities/7/review",
+              "host": ["{{baseUrl}}"],
+              "path": ["activities", "7", "review"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('返回 40300', () => pm.expect(pm.response.json().code).to.eql(40300));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "审核员跨社团访问（应 40300）",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{teacherToken}}" }],
+            "url": { "raw": "{{baseUrl}}/activities/2", "host": ["{{baseUrl}}"], "path": ["activities", "2"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('返回 40300', () => pm.expect(pm.response.json().code).to.eql(40300));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "学生访问用户管理（应 40300）",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "url": { "raw": "{{baseUrl}}/users?pageSize=20", "host": ["{{baseUrl}}"], "path": ["users"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('返回 40300', () => pm.expect(pm.response.json().code).to.eql(40300));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 统计与字典",
+      "item": [
+        {
+          "name": "统计总览",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/statistics/overview?range=year",
+              "host": ["{{baseUrl}}"],
+              "path": ["statistics", "overview"],
+              "query": [{ "key": "range", "value": "year" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const d = pm.response.json().data;",
+                  "pm.test('经费使用率非 0', () => pm.expect(Number(d.fundUsageRate)).to.be.above(0));",
+                  "pm.test('状态分布 10 项', () => pm.expect(d.statusDistribution.length).to.eql(10));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "社团经费排名",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/statistics/fund-by-club",
+              "host": ["{{baseUrl}}"],
+              "path": ["statistics", "fund-by-club"]
+            }
+          }
+        },
+        {
+          "name": "月度趋势（6 个点）",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/statistics/trend",
+              "host": ["{{baseUrl}}"],
+              "path": ["statistics", "trend"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('6 个月', () => pm.expect(pm.response.json().data.length).to.eql(6));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "活动类别字典",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/dict/ACTIVITY_CATEGORY",
+              "host": ["{{baseUrl}}"],
+              "path": ["dict", "ACTIVITY_CATEGORY"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('5 个类别', () => pm.expect(pm.response.json().data.length).to.eql(5));"]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8080/api" },
+    { "key": "token", "value": "" },
+    { "key": "studentToken", "value": "" },
+    { "key": "teacherToken", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "activityId", "value": "" },
+    { "key": "settlementId", "value": "" }
+  ]
+}

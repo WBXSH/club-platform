@@ -1,0 +1,75 @@
+# Redis：注册布隆过滤器、短信验证码、分布式锁都依赖它，后端为强依赖。
+# 教学简化：单副本 + emptyDir（缓存类数据，Pod 重建后从 MySQL 预热，不需要持久卷）。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: g01-redis
+  namespace: enterprise-g01
+  labels:
+    app: g01-redis
+    project: g01
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: g01-redis
+  template:
+    metadata:
+      labels:
+        app: g01-redis
+        project: g01
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          imagePullPolicy: IfNotPresent
+          args: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+          ports:
+            - containerPort: 6379
+              name: redis
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: g01-redis
+  namespace: enterprise-g01
+  labels:
+    app: g01-redis
+    project: g01
+spec:
+  type: ClusterIP
+  selector:
+    app: g01-redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: 6379

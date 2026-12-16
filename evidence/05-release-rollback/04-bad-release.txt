@@ -1,0 +1,194 @@
+== G01 异常发布：使用不存在的镜像 tag g01-api:v9-not-exist ==
+采集时间: 2026-12-15 15:16:57 (Asia/Shanghai)
+说明: imagePullPolicy=IfNotPresent 只影响本地已有镜像的复用；不存在的 tag 仍需向仓库拉取，拉取失败发生在容器启动之前，因此 readiness/liveness/startup 探针不会执行。
+
+### 记录 change-cause
+[$t] kubectl -n enterprise-g01 annotate deploy g01-backend kubernetes.io/change-cause=g01-api:v9-not-exist 异常发布：不存在的镜像标签 --overwrite
+deployment.apps/g01-backend annotated
+[exit=0]
+
+### 执行异常 set image
+[$t] kubectl -n enterprise-g01 set image deploy/g01-backend api=g01-api:v9-not-exist
+deployment.apps/g01-backend image updated
+[exit=0]
+
+### 异常发布后：Pod 状态与镜像
+[$t] kubectl -n enterprise-g01 get pods -l app=g01-backend -o wide
+NAME                           READY   STATUS              RESTARTS   AGE    IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-75f9f97c5b-jlt6f   1/1     Running             0          115s   10.244.0.70   minikube   <none>           <none>
+g01-backend-75f9f97c5b-p4r5g   1/1     Running             0          80s    10.244.0.71   minikube   <none>           <none>
+g01-backend-7fdb48b47-fmkm9    0/1     ContainerCreating   0          20s    <none>        minikube   <none>           <none>
+[exit=0]
+
+### 异常 Pod describe（镜像拉取失败）
+[$t] kubectl -n enterprise-g01 describe pod g01-backend-7fdb48b47-fmkm9
+Name:             g01-backend-7fdb48b47-fmkm9
+Namespace:        enterprise-g01
+Priority:         0
+Service Account:  default
+Node:             minikube/192.168.49.2
+Start Time:       Tue, 15 Dec 2026 15:15:51 +0800
+Labels:           app=g01-backend
+                  pod-template-hash=7fdb48b47
+                  project=g01
+Annotations:      <none>
+Status:           Pending
+IP:               
+IPs:              <none>
+Controlled By:    ReplicaSet/g01-backend-7fdb48b47
+Containers:
+  api:
+    Container ID:   
+    Image:          g01-api:v9-not-exist
+    Image ID:       
+    Port:           8080/TCP
+    Host Port:      0/TCP
+    State:          Waiting
+      Reason:       ContainerCreating
+    Ready:          False
+    Restart Count:  0
+    Limits:
+      cpu:     500m
+      memory:  1Gi
+    Requests:
+      cpu:      250m
+      memory:   512Mi
+    Liveness:   http-get http://:8080/api/health delay=60s timeout=1s period=20s #success=1 #failure=3
+    Readiness:  http-get http://:8080/api/health delay=30s timeout=1s period=10s #success=1 #failure=3
+    Startup:    http-get http://:8080/api/health delay=15s timeout=1s period=5s #success=1 #failure=24
+    Environment Variables from:
+      g01-config  ConfigMap  Optional: false
+    Environment:
+      DB_USER:           <set to the key 'db-user' in secret 'g01-secret'>      Optional: false
+      DB_PASSWORD:       <set to the key 'db-password' in secret 'g01-secret'>  Optional: false
+      JWT_SECRET:        <set to the key 'jwt-secret' in secret 'g01-secret'>   Optional: false
+      MINIO_ENDPOINT:    http://g01-minio:9000
+      MINIO_ACCESS_KEY:  <set to the key 'minio-root-user' in secret 'g01-secret'>      Optional: false
+      MINIO_SECRET_KEY:  <set to the key 'minio-root-password' in secret 'g01-secret'>  Optional: false
+      MINIO_BUCKET:      g01-receipts
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-nmm4m (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       False 
+  ContainersReady             False 
+  PodScheduled                True 
+Volumes:
+  kube-api-access-nmm4m:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    ConfigMapOptional:       <nil>
+    DownwardAPI:             true
+QoS Class:                   Burstable
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type    Reason     Age   From               Message
+  ----    ------     ----  ----               -------
+  Normal  Scheduled  20s   default-scheduler  Successfully assigned enterprise-g01/g01-backend-7fdb48b47-fmkm9 to minikube
+  Normal  Pulling    20s   kubelet            Pulling image "g01-api:v9-not-exist"
+[exit=0]
+
+### 异常 Pod 的容器日志
+[$t] kubectl -n enterprise-g01 logs g01-backend-7fdb48b47-fmkm9 --tail=20
+Error from server (BadRequest): container "api" in pod "g01-backend-7fdb48b47-fmkm9" is waiting to start: ContainerCreating
+[exit=1]
+
+### 异常 Pod Events
+[$t] kubectl -n enterprise-g01 get events --field-selector involvedObject.name=g01-backend-7fdb48b47-fmkm9 --sort-by=.lastTimestamp
+LAST SEEN   TYPE     REASON      OBJECT                            MESSAGE
+21s         Normal   Scheduled   pod/g01-backend-7fdb48b47-fmkm9   Successfully assigned enterprise-g01/g01-backend-7fdb48b47-fmkm9 to minikube
+21s         Normal   Pulling     pod/g01-backend-7fdb48b47-fmkm9   Pulling image "g01-api:v9-not-exist"
+[exit=0]
+
+### rollout status（应超时/失败）
+[$t] kubectl -n enterprise-g01 rollout status deploy/g01-backend --timeout=45s
+Waiting for deployment "g01-backend" rollout to finish: 1 out of 2 new replicas have been updated...
+error: timed out waiting for the condition
+[exit=1]
+
+### 命名空间最近事件
+[$t] kubectl -n enterprise-g01 get events --sort-by=.lastTimestamp
+LAST SEEN   TYPE      REASON                         OBJECT                                    MESSAGE
+19m         Normal    ScalingReplicaSet              deployment/g01-mysql                      Scaled up replica set g01-mysql-7f745f98bf from 0 to 1
+19m         Normal    Scheduled                      pod/g01-mysql-7f745f98bf-5xhkg            Successfully assigned enterprise-g01/g01-mysql-7f745f98bf-5xhkg to minikube
+19m         Normal    SuccessfulCreate               replicaset/g01-mysql-7f745f98bf           Created pod: g01-mysql-7f745f98bf-5xhkg
+19m         Normal    Started                        pod/g01-mysql-7f745f98bf-5xhkg            Container started
+19m         Normal    Created                        pod/g01-mysql-7f745f98bf-5xhkg            Container created
+19m         Normal    Pulled                         pod/g01-mysql-7f745f98bf-5xhkg            Container image "mysql:8.0.36" already present on machine and can be accessed by the pod
+18m         Normal    Started                        pod/g01-redis-69d64959f7-67cvt            Container started
+18m         Normal    ScalingReplicaSet              deployment/g01-redis                      Scaled up replica set g01-redis-69d64959f7 from 0 to 1
+18m         Normal    Scheduled                      pod/g01-redis-69d64959f7-67cvt            Successfully assigned enterprise-g01/g01-redis-69d64959f7-67cvt to minikube
+18m         Normal    Created                        pod/g01-redis-69d64959f7-67cvt            Container created
+18m         Normal    Scheduled                      pod/g01-backend-7d9578d465-l4vtm          Successfully assigned enterprise-g01/g01-backend-7d9578d465-l4vtm to minikube
+18m         Normal    Pulled                         pod/g01-redis-69d64959f7-67cvt            Container image "redis:7-alpine" already present on machine and can be accessed by the pod
+18m         Normal    Scheduled                      pod/g01-backend-7d9578d465-6wn9l          Successfully assigned enterprise-g01/g01-backend-7d9578d465-6wn9l to minikube
+18m         Normal    SuccessfulCreate               replicaset/g01-redis-69d64959f7           Created pod: g01-redis-69d64959f7-67cvt
+18m         Normal    SuccessfulCreate               replicaset/g01-backend-7d9578d465         Created pod: g01-backend-7d9578d465-6wn9l
+18m         Normal    SuccessfulCreate               replicaset/g01-backend-7d9578d465         Created pod: g01-backend-7d9578d465-l4vtm
+18m         Normal    ScalingReplicaSet              deployment/g01-backend                    Scaled up replica set g01-backend-7d9578d465 from 0 to 2
+17m         Warning   Unhealthy                      pod/g01-backend-7d9578d465-6wn9l          Startup probe failed: Get "http://10.244.0.67:8080/api/health": dial tcp 10.244.0.67:8080: connect: connection refused (Client.Timeout exceeded while awaiting headers)
+17m         Warning   Unhealthy                      pod/g01-backend-7d9578d465-l4vtm          Startup probe failed: Get "http://10.244.0.66:8080/api/health": dial tcp 10.244.0.66:8080: connect: connection refused (Client.Timeout exceeded while awaiting headers)
+16m         Warning   Unhealthy                      pod/g01-backend-7d9578d465-6wn9l          Startup probe failed: Get "http://10.244.0.67:8080/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+16m         Warning   Unhealthy                      pod/g01-backend-7d9578d465-l4vtm          Startup probe failed: Get "http://10.244.0.66:8080/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+16m         Warning   Unhealthy                      pod/g01-redis-69d64959f7-67cvt            Readiness probe failed: command timed out: "redis-cli ping" timed out after 3s
+14m         Warning   Unhealthy                      pod/g01-backend-7d9578d465-l4vtm          Startup probe failed: Get "http://10.244.0.66:8080/api/health": dial tcp 10.244.0.66:8080: connect: connection refused
+14m         Warning   Unhealthy                      pod/g01-backend-7d9578d465-6wn9l          Startup probe failed: Get "http://10.244.0.67:8080/api/health": dial tcp 10.244.0.67:8080: connect: connection refused
+14m         Warning   Unhealthy                      pod/g01-redis-69d64959f7-67cvt            Liveness probe failed: command timed out: "redis-cli ping" timed out after 3s
+12m         Warning   Unhealthy                      pod/g01-mysql-7f745f98bf-5xhkg            Readiness probe failed: command timed out: "sh -c mysqladmin ping -h 127.0.0.1 -uroot -p$MYSQL_ROOT_PASSWORD --silent" timed out after 5s
+11m         Warning   Unhealthy                      pod/g01-mysql-7f745f98bf-5xhkg            Liveness probe failed: command timed out: "sh -c mysqladmin ping -h 127.0.0.1 -uroot -p$MYSQL_ROOT_PASSWORD --silent" timed out after 5s
+7m3s        Normal    Killing                        pod/g01-backend-7d9578d465-l4vtm          Container api failed startup probe, will be restarted
+7m3s        Normal    Killing                        pod/g01-backend-7d9578d465-6wn9l          Container api failed startup probe, will be restarted
+6m21s       Normal    Pulled                         pod/g01-backend-7d9578d465-l4vtm          Container image "g01-api:v1" already present on machine and can be accessed by the pod
+6m21s       Normal    Pulled                         pod/g01-backend-7d9578d465-6wn9l          Container image "g01-api:v1" already present on machine and can be accessed by the pod
+6m20s       Normal    Started                        pod/g01-backend-7d9578d465-l4vtm          Container started
+6m20s       Normal    Created                        pod/g01-backend-7d9578d465-l4vtm          Container created
+6m20s       Normal    Started                        pod/g01-backend-7d9578d465-6wn9l          Container started
+6m20s       Normal    Created                        pod/g01-backend-7d9578d465-6wn9l          Container created
+4m56s       Normal    SuccessfulCreate               replicaset/g01-frontend-7cf8d77959        Created pod: g01-frontend-7cf8d77959-d9hwk
+4m56s       Normal    ScalingReplicaSet              deployment/g01-frontend                   Scaled up replica set g01-frontend-7cf8d77959 from 0 to 2
+4m56s       Normal    SuccessfulCreate               replicaset/g01-frontend-7cf8d77959        Created pod: g01-frontend-7cf8d77959-nxmz4
+4m55s       Normal    Started                        pod/g01-frontend-7cf8d77959-nxmz4         Container started
+4m55s       Normal    Scheduled                      pod/g01-frontend-7cf8d77959-nxmz4         Successfully assigned enterprise-g01/g01-frontend-7cf8d77959-nxmz4 to minikube
+4m55s       Normal    Started                        pod/g01-frontend-7cf8d77959-d9hwk         Container started
+4m55s       Normal    Created                        pod/g01-frontend-7cf8d77959-d9hwk         Container created
+4m55s       Normal    Pulled                         pod/g01-frontend-7cf8d77959-d9hwk         Container image "g01-web:v1" already present on machine and can be accessed by the pod
+4m55s       Normal    Scheduled                      pod/g01-frontend-7cf8d77959-d9hwk         Successfully assigned enterprise-g01/g01-frontend-7cf8d77959-d9hwk to minikube
+4m55s       Normal    Pulled                         pod/g01-frontend-7cf8d77959-nxmz4         Container image "g01-web:v1" already present on machine and can be accessed by the pod
+4m55s       Normal    Created                        pod/g01-frontend-7cf8d77959-nxmz4         Container created
+4m25s       Normal    Sync                           ingress/g01-ingress                       Scheduled for sync
+2m41s       Normal    ScalingReplicaSet              deployment/g01-backend                    Scaled up replica set g01-backend-75f9f97c5b from 0 to 1
+2m41s       Normal    Scheduled                      pod/g01-backend-75f9f97c5b-jlt6f          Successfully assigned enterprise-g01/g01-backend-75f9f97c5b-jlt6f to minikube
+2m41s       Normal    SuccessfulCreate               replicaset/g01-backend-75f9f97c5b         Created pod: g01-backend-75f9f97c5b-jlt6f
+2m41s       Normal    Started                        pod/g01-backend-75f9f97c5b-jlt6f          Container started
+2m41s       Normal    Created                        pod/g01-backend-75f9f97c5b-jlt6f          Container created
+2m41s       Normal    Pulled                         pod/g01-backend-75f9f97c5b-jlt6f          Container image "g01-api:v2" already present on machine and can be accessed by the pod
+2m21s       Warning   Unhealthy                      pod/g01-backend-75f9f97c5b-jlt6f          Startup probe failed: Get "http://10.244.0.70:8080/api/health": dial tcp 10.244.0.70:8080: connect: connection refused
+2m6s        Normal    ScalingReplicaSet              deployment/g01-backend                    Scaled up replica set g01-backend-75f9f97c5b from 1 to 2
+2m6s        Normal    SuccessfulDelete               replicaset/g01-backend-7d9578d465         Deleted pod: g01-backend-7d9578d465-6wn9l
+2m6s        Normal    Scheduled                      pod/g01-backend-75f9f97c5b-p4r5g          Successfully assigned enterprise-g01/g01-backend-75f9f97c5b-p4r5g to minikube
+2m6s        Normal    SuccessfulCreate               replicaset/g01-backend-75f9f97c5b         Created pod: g01-backend-75f9f97c5b-p4r5g
+2m6s        Normal    ScalingReplicaSet              deployment/g01-backend                    Scaled down replica set g01-backend-7d9578d465 from 2 to 1
+2m6s        Normal    Killing                        pod/g01-backend-7d9578d465-6wn9l          Stopping container api
+2m5s        Normal    Created                        pod/g01-backend-75f9f97c5b-p4r5g          Container created
+2m5s        Normal    Pulled                         pod/g01-backend-75f9f97c5b-p4r5g          Container image "g01-api:v2" already present on machine and can be accessed by the pod
+2m5s        Normal    Started                        pod/g01-backend-75f9f97c5b-p4r5g          Container started
+105s        Warning   Unhealthy                      pod/g01-backend-75f9f97c5b-p4r5g          Startup probe failed: Get "http://10.244.0.71:8080/api/health": dial tcp 10.244.0.71:8080: connect: connection refused
+90s         Normal    SuccessfulDelete               replicaset/g01-backend-7d9578d465         Deleted pod: g01-backend-7d9578d465-l4vtm
+90s         Normal    ScalingReplicaSet              deployment/g01-backend                    Scaled down replica set g01-backend-7d9578d465 from 1 to 0
+90s         Normal    Killing                        pod/g01-backend-7d9578d465-l4vtm          Stopping container api
+66s         Normal    SuccessfulCreate               replicaset/g01-backend-7fdb48b47          Created pod: g01-backend-7fdb48b47-fmkm9
+66s         Normal    ScalingReplicaSet              deployment/g01-backend                    Scaled up replica set g01-backend-7fdb48b47 from 0 to 1
+66s         Normal    Scheduled                      pod/g01-backend-7fdb48b47-fmkm9           Successfully assigned enterprise-g01/g01-backend-7fdb48b47-fmkm9 to minikube
+44s         Warning   Failed                         pod/g01-backend-7fdb48b47-fmkm9           Error: ImagePullBackOff
+44s         Normal    BackOff                        pod/g01-backend-7fdb48b47-fmkm9           Back-off pulling image "g01-api:v9-not-exist"
+33s         Normal    Pulling                        pod/g01-backend-7fdb48b47-fmkm9           Pulling image "g01-api:v9-not-exist"
+14s         Warning   FailedGetResourceMetric        horizontalpodautoscaler/g01-backend-hpa   failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+14s         Warning   FailedComputeMetricsReplicas   horizontalpodautoscaler/g01-backend-hpa   invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+12s         Warning   Failed                         pod/g01-backend-7fdb48b47-fmkm9           Failed to pull image "g01-api:v9-not-exist": failed to pull and unpack image "docker.io/library/g01-api:v9-not-exist": failed to resolve reference "docker.io/library/g01-api:v9-not-exist": failed to do request: Head "https://registry-1.docker.io/v2/library/g01-api/manifests/v9-not-exist": dial tcp 31.13.69.169:443: connect: connection refused
+12s         Warning   Failed                         pod/g01-backend-7fdb48b47-fmkm9           Error: ErrImagePull
+[exit=0]

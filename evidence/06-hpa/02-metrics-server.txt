@@ -1,0 +1,9 @@
+== metrics-server 与节点指标 ==
+采集时间: 2026-12-15 15:20:21 (Asia/Shanghai)
+命令: kubectl -n kube-system get pods -l k8s-app=metrics-server ; kubectl top nodes
+来源: minikube 集群 enterprise-g01 命名空间
+
+NAME                              READY   STATUS    RESTARTS      AGE   IP            NODE       NOMINATED NODE   READINESS GATES
+metrics-server-59959bcbfd-wfh6n   1/1     Running   5 (10m ago)   24m   10.244.0.60   minikube   <none>           <none>
+NAME       CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+minikube   175m         0%       2576Mi          33%

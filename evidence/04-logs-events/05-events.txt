@@ -1,0 +1,54 @@
+== 命名空间事件（按时间排序，取最近 50 条） ==
+采集时间: 2026-12-15 15:13:09 (Asia/Shanghai)
+命令: kubectl -n enterprise-g01 get events --sort-by=.lastTimestamp | tail -50
+来源: minikube 集群 enterprise-g01 命名空间
+
+LAST SEEN   TYPE      REASON              OBJECT                               MESSAGE
+15m         Normal    SuccessfulCreate    replicaset/g01-mysql-7f745f98bf      Created pod: g01-mysql-7f745f98bf-5xhkg
+15m         Normal    Scheduled           pod/g01-mysql-7f745f98bf-5xhkg       Successfully assigned enterprise-g01/g01-mysql-7f745f98bf-5xhkg to minikube
+15m         Normal    ScalingReplicaSet   deployment/g01-mysql                 Scaled up replica set g01-mysql-7f745f98bf from 0 to 1
+15m         Normal    Pulled              pod/g01-mysql-7f745f98bf-5xhkg       Container image "mysql:8.0.36" already present on machine and can be accessed by the pod
+15m         Normal    Created             pod/g01-mysql-7f745f98bf-5xhkg       Container created
+15m         Normal    Started             pod/g01-mysql-7f745f98bf-5xhkg       Container started
+15m         Normal    Scheduled           pod/g01-backend-7d9578d465-l4vtm     Successfully assigned enterprise-g01/g01-backend-7d9578d465-l4vtm to minikube
+15m         Normal    SuccessfulCreate    replicaset/g01-redis-69d64959f7      Created pod: g01-redis-69d64959f7-67cvt
+15m         Normal    SuccessfulCreate    replicaset/g01-backend-7d9578d465    Created pod: g01-backend-7d9578d465-6wn9l
+15m         Normal    Scheduled           pod/g01-redis-69d64959f7-67cvt       Successfully assigned enterprise-g01/g01-redis-69d64959f7-67cvt to minikube
+15m         Normal    Pulled              pod/g01-redis-69d64959f7-67cvt       Container image "redis:7-alpine" already present on machine and can be accessed by the pod
+15m         Normal    Scheduled           pod/g01-backend-7d9578d465-6wn9l     Successfully assigned enterprise-g01/g01-backend-7d9578d465-6wn9l to minikube
+15m         Normal    Created             pod/g01-redis-69d64959f7-67cvt       Container created
+15m         Normal    Started             pod/g01-redis-69d64959f7-67cvt       Container started
+15m         Normal    ScalingReplicaSet   deployment/g01-redis                 Scaled up replica set g01-redis-69d64959f7 from 0 to 1
+15m         Normal    ScalingReplicaSet   deployment/g01-backend               Scaled up replica set g01-backend-7d9578d465 from 0 to 2
+15m         Normal    SuccessfulCreate    replicaset/g01-backend-7d9578d465    Created pod: g01-backend-7d9578d465-l4vtm
+13m         Warning   Unhealthy           pod/g01-backend-7d9578d465-l4vtm     Startup probe failed: Get "http://10.244.0.66:8080/api/health": dial tcp 10.244.0.66:8080: connect: connection refused (Client.Timeout exceeded while awaiting headers)
+13m         Warning   Unhealthy           pod/g01-backend-7d9578d465-6wn9l     Startup probe failed: Get "http://10.244.0.67:8080/api/health": dial tcp 10.244.0.67:8080: connect: connection refused (Client.Timeout exceeded while awaiting headers)
+12m         Warning   Unhealthy           pod/g01-backend-7d9578d465-l4vtm     Startup probe failed: Get "http://10.244.0.66:8080/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+12m         Warning   Unhealthy           pod/g01-backend-7d9578d465-6wn9l     Startup probe failed: Get "http://10.244.0.67:8080/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+12m         Warning   Unhealthy           pod/g01-redis-69d64959f7-67cvt       Readiness probe failed: command timed out: "redis-cli ping" timed out after 3s
+10m         Warning   Unhealthy           pod/g01-backend-7d9578d465-l4vtm     Startup probe failed: Get "http://10.244.0.66:8080/api/health": dial tcp 10.244.0.66:8080: connect: connection refused
+10m         Warning   Unhealthy           pod/g01-backend-7d9578d465-6wn9l     Startup probe failed: Get "http://10.244.0.67:8080/api/health": dial tcp 10.244.0.67:8080: connect: connection refused
+10m         Warning   Unhealthy           pod/g01-redis-69d64959f7-67cvt       Liveness probe failed: command timed out: "redis-cli ping" timed out after 3s
+8m40s       Warning   Unhealthy           pod/g01-mysql-7f745f98bf-5xhkg       Readiness probe failed: command timed out: "sh -c mysqladmin ping -h 127.0.0.1 -uroot -p$MYSQL_ROOT_PASSWORD --silent" timed out after 5s
+7m45s       Warning   Unhealthy           pod/g01-mysql-7f745f98bf-5xhkg       Liveness probe failed: command timed out: "sh -c mysqladmin ping -h 127.0.0.1 -uroot -p$MYSQL_ROOT_PASSWORD --silent" timed out after 5s
+3m15s       Normal    Killing             pod/g01-backend-7d9578d465-l4vtm     Container api failed startup probe, will be restarted
+3m15s       Normal    Killing             pod/g01-backend-7d9578d465-6wn9l     Container api failed startup probe, will be restarted
+2m33s       Normal    Pulled              pod/g01-backend-7d9578d465-l4vtm     Container image "g01-api:v1" already present on machine and can be accessed by the pod
+2m33s       Normal    Pulled              pod/g01-backend-7d9578d465-6wn9l     Container image "g01-api:v1" already present on machine and can be accessed by the pod
+2m32s       Normal    Started             pod/g01-backend-7d9578d465-l4vtm     Container started
+2m32s       Normal    Created             pod/g01-backend-7d9578d465-l4vtm     Container created
+2m32s       Normal    Created             pod/g01-backend-7d9578d465-6wn9l     Container created
+2m32s       Normal    Started             pod/g01-backend-7d9578d465-6wn9l     Container started
+68s         Normal    ScalingReplicaSet   deployment/g01-frontend              Scaled up replica set g01-frontend-7cf8d77959 from 0 to 2
+68s         Normal    SuccessfulCreate    replicaset/g01-frontend-7cf8d77959   Created pod: g01-frontend-7cf8d77959-d9hwk
+68s         Normal    SuccessfulCreate    replicaset/g01-frontend-7cf8d77959   Created pod: g01-frontend-7cf8d77959-nxmz4
+67s         Normal    Pulled              pod/g01-frontend-7cf8d77959-nxmz4    Container image "g01-web:v1" already present on machine and can be accessed by the pod
+67s         Normal    Scheduled           pod/g01-frontend-7cf8d77959-nxmz4    Successfully assigned enterprise-g01/g01-frontend-7cf8d77959-nxmz4 to minikube
+67s         Normal    Started             pod/g01-frontend-7cf8d77959-d9hwk    Container started
+67s         Normal    Created             pod/g01-frontend-7cf8d77959-d9hwk    Container created
+67s         Normal    Pulled              pod/g01-frontend-7cf8d77959-d9hwk    Container image "g01-web:v1" already present on machine and can be accessed by the pod
+67s         Normal    Scheduled           pod/g01-frontend-7cf8d77959-d9hwk    Successfully assigned enterprise-g01/g01-frontend-7cf8d77959-d9hwk to minikube
+67s         Normal    Created             pod/g01-frontend-7cf8d77959-nxmz4    Container created
+67s         Normal    Started             pod/g01-frontend-7cf8d77959-nxmz4    Container started
+37s         Normal    Sync                ingress/g01-ingress                  Scheduled for sync
+退出码: 0

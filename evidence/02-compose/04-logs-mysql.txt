@@ -1,0 +1,20 @@
+== G01 mysql 日志（带时间戳） ==
+采集时间: 2026-12-15 14:49:13 (Asia/Shanghai)
+命令: docker compose logs --timestamps mysql
+来源: G01 开发机 Docker 28.3.3
+
+mysql-1  | 2026-12-15T06:46:16.339854998Z 2026-12-15 14:46:16+08:00 [Note] [Entrypoint]: Entrypoint script for MySQL Server 8.0.36-1.el8 started.
+mysql-1  | 2026-12-15T06:46:16.473008626Z 2026-12-15 14:46:16+08:00 [Note] [Entrypoint]: Switching to dedicated user 'mysql'
+mysql-1  | 2026-12-15T06:46:16.478941778Z 2026-12-15 14:46:16+08:00 [Note] [Entrypoint]: Entrypoint script for MySQL Server 8.0.36-1.el8 started.
+mysql-1  | 2026-12-15T06:46:16.619238634Z '/var/lib/mysql/mysql.sock' -> '/var/run/mysqld/mysqld.sock'
+mysql-1  | 2026-12-15T06:46:16.849375784Z 2026-12-15T06:46:16.846301Z 0 [Warning] [MY-011068] [Server] The syntax '--skip-host-cache' is deprecated and will be removed in a future release. Please use SET GLOBAL host_cache_size=0 instead.
+mysql-1  | 2026-12-15T06:46:16.849403308Z 2026-12-15T06:46:16.847230Z 0 [System] [MY-010116] [Server] /usr/sbin/mysqld (mysqld 8.0.36) starting as process 1
+mysql-1  | 2026-12-15T06:46:16.852496042Z 2026-12-15T06:46:16.852369Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+mysql-1  | 2026-12-15T06:46:16.955370502Z 2026-12-15T06:46:16.955271Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+mysql-1  | 2026-12-15T06:46:17.119894402Z 2026-12-15T06:46:17.119694Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+mysql-1  | 2026-12-15T06:46:17.119950531Z 2026-12-15T06:46:17.119727Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+mysql-1  | 2026-12-15T06:46:17.121674260Z 2026-12-15T06:46:17.121551Z 0 [Warning] [MY-011810] [Server] Insecure configuration for --pid-file: Location '/var/run/mysqld' in the path is accessible to all OS users. Consider choosing a different directory.
+mysql-1  | 2026-12-15T06:46:17.135130696Z 2026-12-15T06:46:17.134933Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Bind-address: '::' port: 33060, socket: /var/run/mysqld/mysqlx.sock
+mysql-1  | 2026-12-15T06:46:17.135153981Z 2026-12-15T06:46:17.134986Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.0.36'  socket: '/var/run/mysqld/mysqld.sock'  port: 3306  MySQL Community Server - GPL.
+
+退出码: 0

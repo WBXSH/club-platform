@@ -1,0 +1,36 @@
+# HPA 依赖 metrics-server；CPU 利用率 = Pod 实际用量 / requests.cpu，故 requests 必填
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: g01-backend-hpa
+  namespace: enterprise-g01
+  labels:
+    project: g01
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: g01-backend
+  minReplicas: 2
+  maxReplicas: 4
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 30
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 60
+    scaleDown:
+      # 默认 300s 缩容窗口，压测停止后约 5 分钟回落到 2 副本
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60

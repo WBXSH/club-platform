@@ -1,0 +1,16 @@
+H1s:
+  摘　要
+  第 1 章　项目概述
+  第 2 章　需求分析
+  第 3 章　数据库设计
+  第 4 章　后端设计（JavaWeb）
+  第 5 章　前端设计（MVVM）
+  第 6 章　容器化与 Kubernetes 部署
+  第 7 章　测试与验收
+  第 8 章　故障演练 INC-G01-001（F1 应用启动故障）
+  第 9 章　总结与展望
+  附录 A　接口清单（41 个操作）
+first body paragraphs:
+  课程设计报告
+  社团活动与经费申请平台
+  G01 · 前后端分离 SPA + Spring Boot + Docker / Kubernetes

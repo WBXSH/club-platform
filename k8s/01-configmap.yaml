@@ -1,0 +1,680 @@
+# 由 scripts/gen-k8s-configmap.mjs 从 database/*.sql 自动生成，请勿手改
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: g01-config
+  namespace: enterprise-g01
+  labels:
+    project: g01
+data:
+  DB_HOST: g01-mysql
+  DB_PORT: "3306"
+  DB_NAME: ctts_g01
+  REDIS_HOST: g01-redis
+  REDIS_PORT: "6379"
+  SPRING_PROFILES_ACTIVE: prod
+  JWT_EXPIRE_HOURS: "24"
+  APPLY_LIMIT: "5000"
+  START_AHEAD_HOURS: "24"
+  TZ: Asia/Shanghai
+---
+# MySQL 首次初始化脚本：挂载到 /docker-entrypoint-initdb.d
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: g01-mysql-init
+  namespace: enterprise-g01
+  labels:
+    project: g01
+data:
+  01-schema.sql: |-
+      -- =====================================================================
+      -- G01 社团活动与经费申请平台 · 建库建表脚本
+      -- 目标库：ctts_g01   字符集：utf8mb4   时区：Asia/Shanghai
+      -- 执行方式：mysql -uroot -p < database/schema.sql
+      -- 表数量：8 张（sys_user / club / sys_dict / activity / activity_item
+      --               settlement / approval_record / status_log）
+      -- =====================================================================
+
+      CREATE DATABASE IF NOT EXISTS `ctts_g01`
+        DEFAULT CHARACTER SET utf8mb4
+        DEFAULT COLLATE utf8mb4_unicode_ci;
+
+      USE `ctts_g01`;
+
+      SET NAMES utf8mb4;
+      SET FOREIGN_KEY_CHECKS = 0;
+
+      DROP TABLE IF EXISTS `status_log`;
+      DROP TABLE IF EXISTS `approval_record`;
+      DROP TABLE IF EXISTS `settlement`;
+      DROP TABLE IF EXISTS `activity_item`;
+      DROP TABLE IF EXISTS `activity`;
+      DROP TABLE IF EXISTS `sys_dict`;
+      DROP TABLE IF EXISTS `sys_user`;
+      DROP TABLE IF EXISTS `club`;
+
+      SET FOREIGN_KEY_CHECKS = 1;
+
+      -- ---------------------------------------------------------------------
+      -- 1. club 主数据表：社团档案与预算额度
+      -- ---------------------------------------------------------------------
+      CREATE TABLE `club` (
+        `id`             BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+        `name`           VARCHAR(50)  NOT NULL COMMENT '社团名称',
+        `category`       VARCHAR(20)  NOT NULL COMMENT '学术/文艺/体育/公益/实践',
+        `leader_user_id` BIGINT       DEFAULT NULL COMMENT '社长（sys_user.id）',
+        `advisor_user_id` BIGINT      DEFAULT NULL COMMENT '指导老师（sys_user.id）',
+        `budget_total`   DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '年度预算',
+        `budget_used`    DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '已占用/已使用',
+        `description`    VARCHAR(500) DEFAULT NULL COMMENT '社团简介',
+        `status`         TINYINT      NOT NULL DEFAULT 1 COMMENT '1 启用 / 0 停用',
+        `created_at`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        `updated_at`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_name` (`name`),
+        KEY `idx_status` (`status`),
+        KEY `idx_category` (`category`)
+      ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '社团主数据表';
+
+      -- ---------------------------------------------------------------------
+      -- 2. sys_user 用户表：账号、角色、BCrypt 密码
+      -- ---------------------------------------------------------------------
+      CREATE TABLE `sys_user` (
+        `id`         BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+        `username`   VARCHAR(50)  NOT NULL COMMENT '登录名',
+        `password`   VARCHAR(100) NOT NULL COMMENT 'BCrypt 密文（禁止明文/可逆加密）',
+        `real_name`  VARCHAR(50)  NOT NULL COMMENT '姓名',
+        `student_no` VARCHAR(20)  DEFAULT NULL COMMENT '学号，老师/管理员为空',
+        `role`       VARCHAR(20)  NOT NULL COMMENT 'STUDENT / REVIEWER / ADMIN',
+        `club_id`    BIGINT       DEFAULT NULL COMMENT '所属/指导社团',
+        `phone`      VARCHAR(20)  DEFAULT NULL COMMENT '手机号',
+        `email`      VARCHAR(100) DEFAULT NULL COMMENT '邮箱',
+        `status`     TINYINT      NOT NULL DEFAULT 1 COMMENT '0 禁用 / 1 启用 / 2 待审核（审核员注册后待管理员审批）',
+        `deleted`    TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+        `created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        `updated_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_username` (`username`),
+        UNIQUE KEY `uk_student_no` (`student_no`),
+        KEY `idx_role` (`role`),
+        KEY `idx_club` (`club_id`),
+        CONSTRAINT `fk_user_club` FOREIGN KEY (`club_id`) REFERENCES `club` (`id`)
+      ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '用户表';
+
+      -- club 与 sys_user 互相引用，采用建表后补外键的方式，避免循环依赖
+      ALTER TABLE `club`
+        ADD CONSTRAINT `fk_club_leader` FOREIGN KEY (`leader_user_id`) REFERENCES `sys_user` (`id`),
+        ADD CONSTRAINT `fk_club_advisor` FOREIGN KEY (`advisor_user_id`) REFERENCES `sys_user` (`id`);
+
+      -- ---------------------------------------------------------------------
+      -- 3. sys_dict 主数据表：活动类别、驳回原因、经费科目等字典
+      -- ---------------------------------------------------------------------
+      CREATE TABLE `sys_dict` (
+        `id`         BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+        `dict_type`  VARCHAR(32) NOT NULL COMMENT '字典类型：ACTIVITY_CATEGORY/REJECT_REASON/FUND_SUBJECT',
+        `dict_code`  VARCHAR(32) NOT NULL COMMENT '字典编码',
+        `dict_label` VARCHAR(50) NOT NULL COMMENT '字典标签',
+        `sort_no`    INT         NOT NULL DEFAULT 0 COMMENT '排序号',
+        `status`     TINYINT     NOT NULL DEFAULT 1 COMMENT '1 启用 / 0 停用',
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_type_code` (`dict_type`, `dict_code`)
+      ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '数据字典表';
+
+      -- ---------------------------------------------------------------------
+      -- 4. activity 业务单据表：活动申请主单（核心）
+      -- ---------------------------------------------------------------------
+      CREATE TABLE `activity` (
+        `id`                   BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+        `activity_no`          VARCHAR(32)   NOT NULL COMMENT '业务单号 ACT+yyyyMMdd+4位序号',
+        `club_id`              BIGINT        NOT NULL COMMENT '所属社团',
+        `applicant_id`         BIGINT        NOT NULL COMMENT '申请人（防越权依据）',
+        `title`                VARCHAR(100)  NOT NULL COMMENT '活动名称',
+        `category`             VARCHAR(20)   NOT NULL COMMENT '活动类别（取自字典）',
+        `location`             VARCHAR(100)  NOT NULL COMMENT '活动地点',
+        `start_time`           DATETIME      NOT NULL COMMENT '开始时间',
+        `end_time`             DATETIME      NOT NULL COMMENT '结束时间',
+        `expected_participants` INT          NOT NULL DEFAULT 0 COMMENT '预计参与人数',
+        `description`          TEXT          DEFAULT NULL COMMENT '活动方案',
+        `apply_amount`         DECIMAL(10,2) NOT NULL COMMENT '申请金额 > 0',
+        `approved_amount`      DECIMAL(10,2) DEFAULT NULL COMMENT '批准金额',
+        `actual_amount`        DECIMAL(10,2) DEFAULT NULL COMMENT '实际支出 <= 批准金额',
+        `status`               VARCHAR(24)   NOT NULL COMMENT '见状态机 DRAFT..CANCELLED',
+        `current_handler_id`   BIGINT        DEFAULT NULL COMMENT '当前待办人',
+        `version`              INT           NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+        `deleted`              TINYINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+        `created_at`           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        `updated_at`           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_activity_no` (`activity_no`),
+        KEY `idx_club_status` (`club_id`, `status`),
+        KEY `idx_applicant` (`applicant_id`),
+        KEY `idx_status_created` (`status`, `created_at`),
+        KEY `idx_start_time` (`start_time`),
+        KEY `idx_handler` (`current_handler_id`),
+        CONSTRAINT `fk_activity_club` FOREIGN KEY (`club_id`) REFERENCES `club` (`id`),
+        CONSTRAINT `fk_activity_applicant` FOREIGN KEY (`applicant_id`) REFERENCES `sys_user` (`id`),
+        CONSTRAINT `fk_activity_handler` FOREIGN KEY (`current_handler_id`) REFERENCES `sys_user` (`id`)
+      ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '活动申请主单';
+
+      -- ---------------------------------------------------------------------
+      -- 5. activity_item 业务单据子表：活动经费明细
+      -- ---------------------------------------------------------------------
+      CREATE TABLE `activity_item` (
+        `id`          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+        `activity_id` BIGINT        NOT NULL COMMENT '所属活动',
+        `item_name`   VARCHAR(50)   NOT NULL COMMENT '明细名称',
+        `item_type`   VARCHAR(20)   NOT NULL COMMENT '经费科目（取字典 FUND_SUBJECT）',
+        `amount`      DECIMAL(10,2) NOT NULL COMMENT '明细金额',
+        `remark`      VARCHAR(200)  DEFAULT NULL COMMENT '备注',
+        PRIMARY KEY (`id`),
+        KEY `idx_activity_id` (`activity_id`),
+        CONSTRAINT `fk_item_activity` FOREIGN KEY (`activity_id`) REFERENCES `activity` (`id`) ON DELETE CASCADE
+      ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '活动经费明细';
+
+      -- ---------------------------------------------------------------------
+      -- 6. settlement 业务单据表：结项报销单
+      -- ---------------------------------------------------------------------
+      CREATE TABLE `settlement` (
+        `id`              BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+        `settlement_no`   VARCHAR(32)   NOT NULL COMMENT '结项单号 STL+yyyyMMdd+4位序号',
+        `activity_id`     BIGINT        NOT NULL COMMENT '关联活动（唯一，防重复结项）',
+        `applicant_id`    BIGINT        NOT NULL COMMENT '申请人',
+        `actual_amount`   DECIMAL(10,2) NOT NULL COMMENT '实际支出',
+        `invoice_count`   INT           NOT NULL DEFAULT 0 COMMENT '票据张数',
+        `summary`         TEXT          DEFAULT NULL COMMENT '结项总结',
+        `attachment_urls` VARCHAR(1000) DEFAULT NULL COMMENT '票据附件地址，逗号分隔',
+        `status`          VARCHAR(16)   NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING / PASS / REJECT',
+        `auditor_id`      BIGINT        DEFAULT NULL COMMENT '审批人',
+        `audit_comment`   VARCHAR(500)  DEFAULT NULL COMMENT '审批意见',
+        `submitted_at`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '提交时间',
+        `audited_at`      DATETIME      DEFAULT NULL COMMENT '审批时间',
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_settlement_no` (`settlement_no`),
+        UNIQUE KEY `uk_activity_id` (`activity_id`),
+        KEY `idx_status` (`status`),
+        KEY `idx_applicant` (`applicant_id`),
+        KEY `idx_submitted_at` (`submitted_at`),
+        CONSTRAINT `fk_settlement_activity` FOREIGN KEY (`activity_id`) REFERENCES `activity` (`id`),
+        CONSTRAINT `fk_settlement_applicant` FOREIGN KEY (`applicant_id`) REFERENCES `sys_user` (`id`),
+        CONSTRAINT `fk_settlement_auditor` FOREIGN KEY (`auditor_id`) REFERENCES `sys_user` (`id`)
+      ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '结项报销单';
+
+      -- ---------------------------------------------------------------------
+      -- 7. approval_record 处理记录表：每次审核/审批的处理意见
+      -- ---------------------------------------------------------------------
+      CREATE TABLE `approval_record` (
+        `id`          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+        `activity_id` BIGINT       NOT NULL COMMENT '关联活动',
+        `step`        VARCHAR(16)  NOT NULL COMMENT 'REVIEW / FUND / SETTLE',
+        `handler_id`  BIGINT       NOT NULL COMMENT '处理人',
+        `action`      VARCHAR(16)  NOT NULL COMMENT 'APPROVE / REJECT',
+        `from_status` VARCHAR(24)  NOT NULL COMMENT '处理前状态',
+        `to_status`   VARCHAR(24)  NOT NULL COMMENT '处理后状态',
+        `comment`     VARCHAR(500) DEFAULT NULL COMMENT '处理意见',
+        `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        KEY `idx_activity_step` (`activity_id`, `step`),
+        KEY `idx_handler` (`handler_id`),
+        KEY `idx_created_at` (`created_at`),
+        CONSTRAINT `fk_record_activity` FOREIGN KEY (`activity_id`) REFERENCES `activity` (`id`) ON DELETE CASCADE,
+        CONSTRAINT `fk_record_handler` FOREIGN KEY (`handler_id`) REFERENCES `sys_user` (`id`)
+      ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '审批处理记录';
+
+      -- ---------------------------------------------------------------------
+      -- 8. status_log 状态变更日志表：全量状态流转留痕
+      -- ---------------------------------------------------------------------
+      CREATE TABLE `status_log` (
+        `id`            BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+        `biz_type`      VARCHAR(16)  NOT NULL COMMENT 'ACTIVITY / SETTLEMENT',
+        `biz_id`        BIGINT       NOT NULL COMMENT '业务主键',
+        `from_status`   VARCHAR(24)  DEFAULT NULL COMMENT '原状态',
+        `to_status`     VARCHAR(24)  NOT NULL COMMENT '新状态',
+        `operator_id`   BIGINT       DEFAULT NULL COMMENT '操作人 ID',
+        `operator_name` VARCHAR(50)  DEFAULT NULL COMMENT '操作人姓名（冗余留痕）',
+        `remark`        VARCHAR(500) DEFAULT NULL COMMENT '备注',
+        `created_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        KEY `idx_biz` (`biz_type`, `biz_id`),
+        KEY `idx_created_at` (`created_at`)
+      ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '状态变更日志';
+
+  02-seed.sql: |-
+      -- =====================================================================
+      -- G01 社团活动与经费申请平台 · 种子数据
+      -- 前置：先执行 schema.sql（空库顺序执行不报错）
+      -- 演示账号：student01 / teacher01 / admin01，密码统一 123456（BCrypt）
+      -- 覆盖：10 个活动状态全部出现；3 条经费超额/驳回；2 条已取消；
+      --       1 条申请金额刚好等于社团剩余预算（边界值 5200）
+      -- =====================================================================
+
+      USE `ctts_g01`;
+      SET NAMES utf8mb4;
+
+      -- ---------------------------------------------------------------------
+      -- 0. 清理，保证可重复执行
+      -- ---------------------------------------------------------------------
+      SET FOREIGN_KEY_CHECKS = 0;
+      TRUNCATE TABLE `status_log`;
+      TRUNCATE TABLE `approval_record`;
+      TRUNCATE TABLE `settlement`;
+      TRUNCATE TABLE `activity_item`;
+      TRUNCATE TABLE `activity`;
+      TRUNCATE TABLE `sys_dict`;
+      TRUNCATE TABLE `sys_user`;
+      TRUNCATE TABLE `club`;
+      SET FOREIGN_KEY_CHECKS = 1;
+
+      -- ---------------------------------------------------------------------
+      -- 1. 社团（先插入，leader/advisor 待用户表就绪后回填）
+      -- ---------------------------------------------------------------------
+      INSERT INTO `club` (`id`, `name`, `category`, `budget_total`, `budget_used`, `description`, `status`, `created_at`, `updated_at`) VALUES
+      (1, '摄影社', '文艺', 20000.00, 4200.00,  '校园影像记录与摄影培训，年均活动 12 场', 1, '2026-01-05 09:00:00', '2026-09-15 14:20:00'),
+      (2, '街舞社', '文艺', 15000.00, 11600.00, '街舞教学、展演与校际交流',               1, '2026-01-05 09:05:00', '2026-09-20 21:00:00'),
+      (3, '篮球社', '体育', 18000.00, 8600.00,  '校级篮球赛事组织与裁判培训',             1, '2026-01-05 09:10:00', '2026-11-04 15:00:00'),
+      (4, '青协',   '公益', 25000.00, 8100.00,  '青年志愿者协会，社区服务与公益宣传',     1, '2026-01-05 09:15:00', '2026-10-25 16:00:00'),
+      (5, '辩论社', '学术', 12000.00, 6800.00,  '辩论训练、校级联赛与省赛选拔',           1, '2026-01-05 09:20:00', '2026-10-28 16:40:00'),
+      (6, '科创社', '实践', 30000.00, 9300.00,  '开源硬件、机器人竞赛与创客工作坊',       1, '2026-01-05 09:25:00', '2026-08-02 22:00:00');
+
+      -- ---------------------------------------------------------------------
+      -- 2. 用户（12 条：学生 6 / 审核员 3 / 管理员 3，密码均为 123456）
+      --    BCrypt 密文由 spring-security-crypto BCryptPasswordEncoder 生成并校验
+      -- ---------------------------------------------------------------------
+      INSERT INTO `sys_user` (`id`, `username`, `password`, `real_name`, `student_no`, `role`, `club_id`, `phone`, `email`, `status`, `created_at`, `updated_at`) VALUES
+      (1,  'student01', '$2a$10$ctE3WJNHP62W1MV3sB2arOoa0YdmUvZnoPYZbTJzSWR20PI30zzQu', '陈晓', 'S2023001', 'STUDENT',  1, '13800000001', 'student01@example.edu.cn', 1, '2026-01-06 09:00:00', '2026-01-06 09:00:00'),
+      (2,  'student02', '$2a$10$UWoZECHldesGCsA93EldjeubS6jz4dRWwjRiPoNutxUOQZbRklE0u', '林悦', 'S2023002', 'STUDENT',  2, '13800000002', 'student02@example.edu.cn', 1, '2026-01-06 09:01:00', '2026-01-06 09:01:00'),
+      (3,  'student03', '$2a$10$GT59.cxNET5s04VIQBeC9eJpTLfBDMsSYRu23NhEj8c3brMfnrRWK', '王浩', 'S2023003', 'STUDENT',  3, '13800000003', 'student03@example.edu.cn', 1, '2026-01-06 09:02:00', '2026-01-06 09:02:00'),
+      (4,  'student04', '$2a$10$2iLmA/mzlRKV/sd3Rf5ZkONghTwYmsohk5yL5Qe.iiiQ3C.tBjCsq', '赵敏', 'S2023004', 'STUDENT',  4, '13800000004', 'student04@example.edu.cn', 1, '2026-01-06 09:03:00', '2026-01-06 09:03:00'),
+      (5,  'student05', '$2a$10$ctE3WJNHP62W1MV3sB2arOoa0YdmUvZnoPYZbTJzSWR20PI30zzQu', '周宇', 'S2023005', 'STUDENT',  5, '13800000005', 'student05@example.edu.cn', 1, '2026-01-06 09:04:00', '2026-01-06 09:04:00'),
+      (6,  'student06', '$2a$10$UWoZECHldesGCsA93EldjeubS6jz4dRWwjRiPoNutxUOQZbRklE0u', '吴桐', 'S2023006', 'STUDENT',  6, '13800000006', 'student06@example.edu.cn', 1, '2026-01-06 09:05:00', '2026-01-06 09:05:00'),
+      (7,  'teacher01', '$2a$10$GT59.cxNET5s04VIQBeC9eJpTLfBDMsSYRu23NhEj8c3brMfnrRWK', '李国强', NULL, 'REVIEWER', 1, '13900000001', 'teacher01@example.edu.cn', 1, '2026-01-06 10:00:00', '2026-01-06 10:00:00'),
+      (8,  'teacher02', '$2a$10$2iLmA/mzlRKV/sd3Rf5ZkONghTwYmsohk5yL5Qe.iiiQ3C.tBjCsq', '孙倩',   NULL, 'REVIEWER', 2, '13900000002', 'teacher02@example.edu.cn', 1, '2026-01-06 10:01:00', '2026-01-06 10:01:00'),
+      (9,  'teacher03', '$2a$10$ctE3WJNHP62W1MV3sB2arOoa0YdmUvZnoPYZbTJzSWR20PI30zzQu', '钱立',   NULL, 'REVIEWER', 5, '13900000003', 'teacher03@example.edu.cn', 1, '2026-01-06 10:02:00', '2026-01-06 10:02:00'),
+      (10, 'admin01',   '$2a$10$UWoZECHldesGCsA93EldjeubS6jz4dRWwjRiPoNutxUOQZbRklE0u', '团委张', NULL, 'ADMIN',    NULL, '13700000001', 'admin01@example.edu.cn', 1, '2026-01-06 11:00:00', '2026-01-06 11:00:00'),
+      (11, 'admin02',   '$2a$10$GT59.cxNET5s04VIQBeC9eJpTLfBDMsSYRu23NhEj8c3brMfnrRWK', '财务刘', NULL, 'ADMIN',    NULL, '13700000002', 'admin02@example.edu.cn', 1, '2026-01-06 11:01:00', '2026-01-06 11:01:00'),
+      (12, 'admin03',   '$2a$10$2iLmA/mzlRKV/sd3Rf5ZkONghTwYmsohk5yL5Qe.iiiQ3C.tBjCsq', '团委王', NULL, 'ADMIN',    NULL, '13700000003', 'admin03@example.edu.cn', 1, '2026-01-06 11:02:00', '2026-01-06 11:02:00');
+
+      -- 回填社团社长与指导老师（一名指导老师可指导多个社团）
+      UPDATE `club` SET `leader_user_id` = 1, `advisor_user_id` = 7 WHERE `id` = 1;
+      UPDATE `club` SET `leader_user_id` = 2, `advisor_user_id` = 8 WHERE `id` = 2;
+      UPDATE `club` SET `leader_user_id` = 3, `advisor_user_id` = 7 WHERE `id` = 3;
+      UPDATE `club` SET `leader_user_id` = 4, `advisor_user_id` = 8 WHERE `id` = 4;
+      UPDATE `club` SET `leader_user_id` = 5, `advisor_user_id` = 9 WHERE `id` = 5;
+      UPDATE `club` SET `leader_user_id` = 6, `advisor_user_id` = 9 WHERE `id` = 6;
+
+      -- ---------------------------------------------------------------------
+      -- 3. 字典（12 条：活动类别 5 / 驳回原因 4 / 经费科目 3）
+      -- ---------------------------------------------------------------------
+      INSERT INTO `sys_dict` (`id`, `dict_type`, `dict_code`, `dict_label`, `sort_no`, `status`) VALUES
+      (1,  'ACTIVITY_CATEGORY', 'ACADEMIC', '学术讲座', 1, 1),
+      (2,  'ACTIVITY_CATEGORY', 'ART',      '文艺演出', 2, 1),
+      (3,  'ACTIVITY_CATEGORY', 'SPORTS',   '体育竞赛', 3, 1),
+      (4,  'ACTIVITY_CATEGORY', 'PUBLIC',   '公益服务', 4, 1),
+      (5,  'ACTIVITY_CATEGORY', 'PRACTICE', '实践创新', 5, 1),
+      (6,  'REJECT_REASON', 'OVER_LIMIT',        '超额',       1, 1),
+      (7,  'REJECT_REASON', 'BUDGET_INSUFFICIENT', '预算不足', 2, 1),
+      (8,  'REJECT_REASON', 'REASON_WEAK',       '事由不充分', 3, 1),
+      (9,  'REJECT_REASON', 'MATERIAL_MISSING',  '材料不全',   4, 1),
+      (10, 'FUND_SUBJECT', 'MATERIAL', '宣传物料', 1, 1),
+      (11, 'FUND_SUBJECT', 'VENUE',    '场地设备', 2, 1),
+      (12, 'FUND_SUBJECT', 'TRAVEL',   '交通差旅', 3, 1);
+
+      -- ---------------------------------------------------------------------
+      -- 4. 活动主单（23 条，覆盖 DRAFT / PENDING_REVIEW / REVIEW_REJECTED /
+      --    PENDING_FUND / FUND_REJECTED / APPROVED / IN_PROGRESS /
+      --    PENDING_SETTLEMENT / SETTLED / CANCELLED 全部 10 个状态）
+      -- ---------------------------------------------------------------------
+      INSERT INTO `activity`
+      (`id`, `activity_no`, `club_id`, `applicant_id`, `title`, `category`, `location`, `start_time`, `end_time`,
+       `expected_participants`, `description`, `apply_amount`, `approved_amount`, `actual_amount`, `status`,
+       `current_handler_id`, `version`, `created_at`, `updated_at`) VALUES
+      (1,  'ACT202608200001', 1, 1, '秋日校园摄影展', 'ART', '中心广场', '2026-09-12 09:00:00', '2026-09-12 17:00:00', 300,
+       '面向全校征集秋季校园影像，遴选 60 幅作品在中心广场展出，配套现场导览与摄影交流。', 4800.00, 4800.00, 4200.00, 'SETTLED', NULL, 8, '2026-08-20 10:15:00', '2026-09-15 14:20:00'),
+      (2,  'ACT202609010001', 2, 2, '街舞社迎新快闪', 'ART', '大学生活动中心', '2026-09-20 19:00:00', '2026-09-20 21:00:00', 200,
+       '迎新晚会暖场快闪，含 3 支齐舞与自由 Cypher 环节，需舞台音响与服装道具。', 5000.00, 5000.00, 4600.00, 'SETTLED', NULL, 8, '2026-09-01 09:30:00', '2026-09-22 10:00:00'),
+      (3,  'ACT202610200001', 3, 3, '新生篮球联赛', 'SPORTS', '东区篮球场', '2026-11-04 15:00:00', '2026-11-08 18:00:00', 400,
+       '6 个学院 12 支队伍参赛，赛程 5 天，需要场地器材、奖杯奖牌与裁判交通保障。', 4800.00, 4800.00, NULL, 'IN_PROGRESS', 3, 6, '2026-10-20 14:05:00', '2026-11-04 15:00:00'),
+      (4,  'ACT202610100001', 4, 4, '社区敬老志愿服务', 'PUBLIC', '阳光敬老院', '2026-10-25 09:00:00', '2026-10-25 16:00:00', 120,
+       '组织 40 名志愿者赴敬老院开展慰问演出与健康宣讲，需慰问物资与往返包车。', 3000.00, 3000.00, NULL, 'PENDING_SETTLEMENT', 10, 7, '2026-10-10 11:20:00', '2026-10-26 09:00:00'),
+      (5,  'ACT202610280001', 5, 5, '校级辩论赛', 'ACADEMIC', '学术报告厅', '2026-11-20 14:00:00', '2026-11-20 18:00:00', 260,
+       '全校 16 支队伍参赛，含初赛、复赛、决赛共 15 场，需场地布置、证书奖杯与评委交通。', 5000.00, 5000.00, NULL, 'APPROVED', 5, 5, '2026-10-28 16:40:00', '2026-10-30 10:15:00'),
+      (6,  'ACT202611020001', 6, 6, '智能小车工作坊', 'PRACTICE', '工程训练中心', '2026-12-05 09:00:00', '2026-12-05 17:00:00', 80,
+       '面向大一新生的开源硬件入门工作坊，分组完成循迹小车搭建与调试。', 4500.00, NULL, NULL, 'PENDING_FUND', 10, 3, '2026-11-02 09:10:00', '2026-11-03 09:30:00'),
+      (7,  'ACT202611050001', 1, 1, '摄影后期培训营', 'PRACTICE', '传媒楼机房', '2026-12-15 14:00:00', '2026-12-15 17:00:00', 60,
+       'Lightroom 与 Color Grading 专题培训，共 3 讲，需资料印刷与机房场地支持。', 2000.00, NULL, NULL, 'PENDING_REVIEW', 7, 2, '2026-11-05 15:25:00', '2026-11-05 16:00:00'),
+      (8,  'ACT202610150001', 2, 2, '街舞社冬季专场', 'ART', '大礼堂', '2026-12-01 19:00:00', '2026-12-01 21:30:00', 350,
+       '年度专场演出，12 支节目，含外校交流嘉宾，需灯光音响与宣传海报。', 4800.00, NULL, NULL, 'REVIEW_REJECTED', 2, 3, '2026-10-15 10:00:00', '2026-10-16 15:30:00'),
+      (9,  'ACT202610250001', 3, 3, '三人篮球挑战赛', 'SPORTS', '体育馆', '2026-12-10 09:00:00', '2026-12-10 18:00:00', 200,
+       '三人制篮球挑战赛，设奖金池与专业场地布置。', 15000.00, NULL, NULL, 'FUND_REJECTED', 3, 4, '2026-10-25 13:35:00', '2026-10-27 10:20:00'),
+      (10, 'ACT202610180001', 2, 2, '街舞社快闪巡演', 'ART', '城市商圈', '2026-11-28 10:00:00', '2026-11-28 16:00:00', 150,
+       '与商圈合作的校外快闪巡演，一天 3 个场次。', 4000.00, NULL, NULL, 'FUND_REJECTED', 2, 4, '2026-10-18 09:50:00', '2026-10-20 11:00:00'),
+      (11, 'ACT202610220001', 5, 5, '辩论社招新宣传', 'ACADEMIC', '教学楼一楼', '2026-12-20 11:00:00', '2026-12-20 14:00:00', 100,
+       '招新摆摊宣传，展架海报与宣传品派发。', 3000.00, NULL, NULL, 'FUND_REJECTED', 5, 4, '2026-10-22 11:15:00', '2026-10-24 09:40:00'),
+      (12, 'ACT202611040001', 6, 6, '机器人竞赛集训', 'PRACTICE', '实训楼 B302', '2026-12-25 09:00:00', '2026-12-25 20:00:00', 40,
+       '为省赛做集中调试，需竞赛器材补充与场地保障。', 4500.00, NULL, NULL, 'DRAFT', NULL, 1, '2026-11-04 17:30:00', '2026-11-04 17:30:00'),
+      (13, 'ACT202609250001', 1, 1, '校园老照片征集', 'ART', '图书馆一层', '2026-10-01 00:00:00', '2026-10-20 23:59:00', 500,
+       '征集建校以来老照片并数字化展出，因场地冲突取消。', 1200.00, NULL, NULL, 'CANCELLED', NULL, 2, '2026-09-25 08:45:00', '2026-09-26 10:10:00'),
+      (14, 'ACT202609280001', 2, 2, '街舞社商演合作', 'ART', '万象城', '2026-11-15 14:00:00', '2026-11-15 17:00:00', 180,
+       '与商圈合作的商业演出，因合同条款未谈妥由管理员取消。', 4800.00, 4800.00, NULL, 'CANCELLED', NULL, 4, '2026-09-28 14:20:00', '2026-10-09 09:00:00'),
+      (15, 'ACT202607250001', 3, 3, '篮球裁判培训', 'SPORTS', '体育部会议室', '2026-08-15 09:00:00', '2026-08-15 17:00:00', 50,
+       '面向社员的裁判规则培训，含理论考核与实操演练。', 4000.00, 4000.00, 3800.00, 'SETTLED', NULL, 8, '2026-07-25 10:30:00', '2026-08-18 16:00:00'),
+      (16, 'ACT202609300001', 4, 4, '无偿献血宣传', 'PUBLIC', '校医院门口', '2026-10-18 09:00:00', '2026-10-18 15:00:00', 200,
+       '联合市中心血站开展无偿献血宣传与现场引导。', 2500.00, 2500.00, NULL, 'IN_PROGRESS', 4, 7, '2026-09-30 09:05:00', '2026-10-22 15:20:00'),
+      (17, 'ACT202606280001', 6, 6, '科创社开源硬件展', 'PRACTICE', '图书馆展厅', '2026-07-20 09:00:00', '2026-07-20 18:00:00', 300,
+       '展示社员自研开源硬件作品 30 余件，配套现场讲解。', 5000.00, 5000.00, 4800.00, 'SETTLED', NULL, 8, '2026-06-28 11:40:00', '2026-07-23 10:30:00'),
+      (18, 'ACT202605200001', 5, 5, '辩论社新生赛', 'ACADEMIC', '教学楼报告厅', '2026-06-10 14:00:00', '2026-06-10 18:00:00', 180,
+       '新生入社后的第一次正式对抗赛。', 1800.00, 1800.00, 1800.00, 'SETTLED', NULL, 8, '2026-05-20 15:10:00', '2026-06-12 11:00:00'),
+      (19, 'ACT202606010001', 2, 2, '街舞社暑期集训', 'ART', '舞蹈房', '2026-06-25 09:00:00', '2026-06-25 17:00:00', 60,
+       '暑期为期一天的强化集训，含基本功与编舞课程。', 4000.00, 4000.00, 3800.00, 'SETTLED', NULL, 8, '2026-06-01 10:20:00', '2026-06-27 16:40:00'),
+      (20, 'ACT202606150001', 2, 2, '街舞社纳新展演', 'ART', '中心广场', '2026-07-05 16:00:00', '2026-07-05 19:00:00', 250,
+       '纳新季广场展演，含现场教学互动。', 3500.00, 3500.00, 3200.00, 'SETTLED', NULL, 8, '2026-06-15 09:35:00', '2026-07-07 10:10:00'),
+      (21, 'ACT202607100001', 6, 6, '科创社编程马拉松', 'PRACTICE', '计算机楼实验室', '2026-08-02 08:00:00', '2026-08-02 22:00:00', 120,
+       '24 小时编程马拉松，主题为校园数字化，设一二三等奖。', 4800.00, 4800.00, 4500.00, 'SETTLED', NULL, 8, '2026-07-10 14:50:00', '2026-08-05 09:50:00'),
+      (22, 'ACT202608120001', 4, 4, '环保公益跑', 'PUBLIC', '校园环道', '2026-09-05 07:00:00', '2026-09-05 11:00:00', 400,
+       '5 公里公益跑，每完成 1 公里由赞助方捐赠 1 元公益金。', 2800.00, 2800.00, 2600.00, 'SETTLED', NULL, 8, '2026-08-12 10:05:00', '2026-09-07 15:30:00'),
+      (23, 'ACT202611030001', 5, 5, '辩论社省赛集训', 'ACADEMIC', '学术交流中心', '2026-12-08 09:00:00', '2026-12-08 18:00:00', 40,
+       '省赛前封闭集训，场地 + 资料 + 差旅。申请金额正好等于辩论社年度剩余预算（边界值案例）。', 5200.00, NULL, NULL, 'PENDING_FUND', 10, 3, '2026-11-03 13:15:00', '2026-11-03 14:00:00');
+
+      -- ---------------------------------------------------------------------
+      -- 5. 经费明细（65 条，每条活动明细合计 == apply_amount）
+      -- ---------------------------------------------------------------------
+      INSERT INTO `activity_item` (`activity_id`, `item_name`, `item_type`, `amount`, `remark`) VALUES
+      (1, '展板与喷绘',     'MATERIAL', 2200.00, '60 幅作品装裱与展板制作'),
+      (1, '场馆灯光租赁',   'VENUE',    1800.00, '中心广场临时灯光'),
+      (1, '物料运输',       'TRAVEL',    800.00, '展架往返运输'),
+      (2, '舞台音响租赁',   'VENUE',    2600.00, '含调音师 1 名'),
+      (2, '服装道具',       'MATERIAL', 1700.00, '3 支齐舞统一服装'),
+      (2, '交通补贴',       'TRAVEL',    700.00, '外校嘉宾往返'),
+      (3, '场地器材',       'VENUE',    2800.00, '12 支队伍比赛用球与器材'),
+      (3, '奖杯奖牌',       'MATERIAL', 1500.00, '冠亚季军奖杯与奖牌'),
+      (3, '裁判交通',       'TRAVEL',    500.00, '5 天赛程裁判往返'),
+      (4, '慰问物资',       'MATERIAL', 1800.00, '米面油与日用品礼包 40 份'),
+      (4, '包车往返',       'TRAVEL',   1200.00, '40 名志愿者往返包车'),
+      (5, '场地布置',       'VENUE',    2000.00, '报告厅舞台与背景板'),
+      (5, '证书奖杯',       'MATERIAL', 1800.00, '16 支队伍证书与奖杯'),
+      (5, '评委交通',       'TRAVEL',   1200.00, '校外评委 4 人往返'),
+      (6, '元器件套件',     'MATERIAL', 3000.00, '30 套循迹小车套件'),
+      (6, '场地使用',       'VENUE',    1500.00, '工程训练中心全天'),
+      (7, '资料印刷',       'MATERIAL', 1200.00, '培训讲义 60 份'),
+      (7, '机房场地',       'VENUE',     800.00, '机房 3 小时'),
+      (8, '灯光音响',       'VENUE',    2800.00, '大礼堂专业灯光'),
+      (8, '宣传海报',       'MATERIAL', 1200.00, '校园海报 80 张'),
+      (8, '演出服装',       'MATERIAL',  800.00, '嘉宾节目服装'),
+      (9, '场地租赁',       'VENUE',    9000.00, '体育馆全天含看台'),
+      (9, '奖金池',         'MATERIAL', 4000.00, '前三名奖金'),
+      (9, '比赛器材',       'VENUE',    2000.00, '专业比赛用球与计时设备'),
+      (10, '交通包车',      'TRAVEL',   1600.00, '往返商圈大巴'),
+      (10, '音响租赁',      'VENUE',    1500.00, '户外便携音响'),
+      (10, '宣传物料',      'MATERIAL',  900.00, '手举牌与横幅'),
+      (11, '展架海报',      'MATERIAL', 1800.00, '招新展架 4 组'),
+      (11, '宣传品',        'MATERIAL', 1200.00, '文创小礼品 200 份'),
+      (12, '竞赛器材',      'MATERIAL', 3000.00, '机器人传感器与结构件'),
+      (12, '场地使用',      'VENUE',    1000.00, '实训楼 B302 全天'),
+      (12, '资料打印',      'MATERIAL',  500.00, '集训手册'),
+      (13, '扫描冲印',      'MATERIAL',  800.00, '老照片数字化'),
+      (13, '展板制作',      'MATERIAL',  400.00, '展板 5 块'),
+      (14, '演出服装',      'MATERIAL', 2000.00, '商演统一服装'),
+      (14, '交通',          'TRAVEL',   1000.00, '往返商圈'),
+      (14, '音响设备',      'VENUE',    1800.00, '户外演出音响'),
+      (15, '培训资料',      'MATERIAL', 1200.00, '裁判规则手册 50 本'),
+      (15, '讲师交通',      'TRAVEL',    800.00, '外请裁判讲师往返'),
+      (15, '场地使用',      'VENUE',    2000.00, '体育部会议室全天'),
+      (16, '宣传物料',      'MATERIAL', 1500.00, '展台与宣传折页'),
+      (16, '交通',          'TRAVEL',   1000.00, '志愿者往返血站'),
+      (17, '展台搭建',      'VENUE',    2500.00, '30 个作品展台'),
+      (17, '硬件演示套件',  'MATERIAL', 1800.00, '现场演示用套件'),
+      (17, '运输',          'TRAVEL',    700.00, '展品运输'),
+      (18, '证书制作',      'MATERIAL',  800.00, '16 支队伍证书'),
+      (18, '场地使用',      'VENUE',    1000.00, '报告厅半天'),
+      (19, '场地租赁',      'VENUE',    2400.00, '舞蹈房全天'),
+      (19, '教学资料',      'MATERIAL',  600.00, '编舞讲义'),
+      (19, '交通',          'TRAVEL',   1000.00, '外请导师往返'),
+      (20, '音响设备',      'VENUE',    2000.00, '广场音响'),
+      (20, '宣传物料',      'MATERIAL', 1500.00, '纳新海报与横幅'),
+      (21, '场地与网络',    'VENUE',    2000.00, '实验室 24 小时'),
+      (21, '奖品',          'MATERIAL', 2000.00, '一二三等奖奖品'),
+      (21, '餐饮交通',      'TRAVEL',    800.00, '参赛者夜宵与交通'),
+      (22, '补给物料',      'MATERIAL', 1600.00, '饮用水与能量补给'),
+      (22, '引导标识',      'MATERIAL', 1200.00, '赛道指示牌'),
+      (23, '场地租赁',      'VENUE',    3000.00, '学术交流中心全天'),
+      (23, '资料印刷',      'MATERIAL', 1200.00, '集训资料与案例集'),
+      (23, '交通差旅',      'TRAVEL',   1000.00, '外请教练往返');
+
+      -- ---------------------------------------------------------------------
+      -- 6. 结项单（11 条：PASS 9 / PENDING 1 / REJECT 1）
+      -- ---------------------------------------------------------------------
+      INSERT INTO `settlement`
+      (`id`, `settlement_no`, `activity_id`, `applicant_id`, `actual_amount`, `invoice_count`, `summary`,
+       `attachment_urls`, `status`, `auditor_id`, `audit_comment`, `submitted_at`, `audited_at`) VALUES
+      (1,  'STL202609130001', 1,  1, 4200.00, 6, '展览如期举办，展出作品 60 幅，观众约 320 人次；实际支出较批准金额节约 600 元。',
+       '/upload/evidence/act-1-1.jpg,/upload/evidence/act-1-2.jpg', 'PASS', 10, '票据齐全，金额与明细一致，同意结项。', '2026-09-13 09:30:00', '2026-09-15 14:20:00'),
+      (2,  'STL202609220001', 2,  2, 4600.00, 5, '快闪演出顺利完成，现场观众约 260 人。',
+       '/upload/evidence/act-2-1.jpg', 'PASS', 10, '金额无误，同意结项。', '2026-09-21 20:30:00', '2026-09-22 10:00:00'),
+      (3,  'STL202610260001', 4,  4, 2900.00, 4, '慰问活动覆盖 40 位老人，物资已全部发放。',
+       '/upload/evidence/act-4-1.jpg', 'PENDING', NULL, NULL, '2026-10-26 09:00:00', NULL),
+      (4,  'STL202608160001', 15, 3, 3800.00, 3, '培训 50 人，考核通过 46 人。',
+       '/upload/evidence/act-15-1.jpg', 'PASS', 11, '通过，票据齐全。', '2026-08-17 10:00:00', '2026-08-18 16:00:00'),
+      (5,  'STL202610220001', 16, 4, 2600.00, 2, '献血宣传完成，现场登记献血 78 人。',
+       '/upload/evidence/act-16-1.jpg', 'REJECT', 10, '票据金额 2600 元超出批准金额 2500 元，且缺少血站签署的活动确认单，请补充后重新提交。', '2026-10-21 10:00:00', '2026-10-22 15:20:00'),
+      (6,  'STL202607210001', 17, 6, 4800.00, 7, '展出作品 32 件，接待参观 340 人次。',
+       '/upload/evidence/act-17-1.jpg', 'PASS', 10, '同意结项，执行情况良好。', '2026-07-21 09:00:00', '2026-07-23 10:30:00'),
+      (7,  'STL202606110001', 18, 5, 1800.00, 2, '新生赛顺利完成，决出 4 强。',
+       '/upload/evidence/act-18-1.jpg', 'PASS', 12, '金额与批准一致，同意结项。', '2026-06-11 09:00:00', '2026-06-12 11:00:00'),
+      (8,  'STL202606260001', 19, 2, 3800.00, 4, '集训 60 人参与，满意度 4.7/5。',
+       '/upload/evidence/act-19-1.jpg', 'PASS', 10, '同意结项。', '2026-06-26 10:00:00', '2026-06-27 16:40:00'),
+      (9,  'STL202607060001', 20, 2, 3200.00, 3, '纳新展演吸引 250 人到场，纳新 38 人。',
+       '/upload/evidence/act-20-1.jpg', 'PASS', 10, '同意结项。', '2026-07-06 09:30:00', '2026-07-07 10:10:00'),
+      (10, 'STL202608030001', 21, 6, 4500.00, 6, '参赛 24 支队伍 118 人，产出 21 个原型。',
+       '/upload/evidence/act-21-1.jpg', 'PASS', 11, '同意结项，经费使用规范。', '2026-08-03 09:00:00', '2026-08-05 09:50:00'),
+      (11, 'STL202609060001', 22, 4, 2600.00, 5, '400 人参与，累计配捐 2000 元。',
+       '/upload/evidence/act-22-1.jpg', 'PASS', 10, '同意结项。', '2026-09-06 10:00:00', '2026-09-07 15:30:00');
+
+      -- ---------------------------------------------------------------------
+      -- 7. 审批处理记录（47 条，覆盖 REVIEW / FUND / SETTLE 三类步骤）
+      -- ---------------------------------------------------------------------
+      INSERT INTO `approval_record`
+      (`activity_id`, `step`, `handler_id`, `action`, `from_status`, `to_status`, `comment`, `created_at`) VALUES
+      (1, 'REVIEW', 7, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '活动主题契合社团定位，同意进入经费审批。', '2026-08-21 09:20:00'),
+      (1, 'FUND',   10, 'APPROVE', 'PENDING_FUND', 'APPROVED', '批准金额 4800 元，与申请一致。', '2026-08-22 10:05:00'),
+      (1, 'SETTLE', 10, 'APPROVE', 'PENDING_SETTLEMENT', 'SETTLED', '票据齐全，金额与明细一致，同意结项。', '2026-09-15 14:20:00'),
+      (2, 'REVIEW', 8, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '迎新活动意义明确，同意。', '2026-09-02 10:00:00'),
+      (2, 'FUND',   10, 'APPROVE', 'PENDING_FUND', 'APPROVED', '批准金额 5000 元。', '2026-09-03 09:40:00'),
+      (2, 'SETTLE', 10, 'APPROVE', 'PENDING_SETTLEMENT', 'SETTLED', '金额无误，同意结项。', '2026-09-22 10:00:00'),
+      (3, 'REVIEW', 7, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '赛事组织方案完整，同意。', '2026-10-21 09:00:00'),
+      (3, 'FUND',   10, 'APPROVE', 'PENDING_FUND', 'APPROVED', '批准金额 4800 元。', '2026-10-22 10:30:00'),
+      (4, 'REVIEW', 8, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '公益属性明确，同意。', '2026-10-11 09:30:00'),
+      (4, 'FUND',   10, 'APPROVE', 'PENDING_FUND', 'APPROVED', '批准金额 3000 元。', '2026-10-12 10:00:00'),
+      (5, 'REVIEW', 9, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '校级赛事，同意。', '2026-10-29 09:15:00'),
+      (5, 'FUND',   10, 'APPROVE', 'PENDING_FUND', 'APPROVED', '批准金额 5000 元，达单次上限。', '2026-10-30 10:15:00'),
+      (6, 'REVIEW', 9, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '工作坊方案可行，同意。', '2026-11-03 09:30:00'),
+      (8, 'REVIEW', 8, 'REJECT',  'PENDING_REVIEW', 'REVIEW_REJECTED', '节目单与预算明细不匹配，宣传海报费用重复列支，请修改后重提。', '2026-10-16 15:30:00'),
+      (9, 'REVIEW', 7, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '同意，赛事规模较大需关注经费。', '2026-10-26 09:10:00'),
+      (9, 'FUND',   10, 'REJECT',  'PENDING_FUND', 'FUND_REJECTED', '申请金额 15000 元超出单次活动上限 5000 元，请拆分为多期申请或压缩预算。', '2026-10-27 10:20:00'),
+      (10, 'REVIEW', 8, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '同意，校外场地需注意安全。', '2026-10-19 09:00:00'),
+      (10, 'FUND',  10, 'REJECT',  'PENDING_FUND', 'FUND_REJECTED', '街舞社剩余预算仅 3400 元，不足支付 4000 元申请额，请调整金额。', '2026-10-20 11:00:00'),
+      (11, 'REVIEW', 9, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '同意。', '2026-10-23 09:10:00'),
+      (11, 'FUND',  10, 'REJECT',  'PENDING_FUND', 'FUND_REJECTED', '招新宣传属社团常规事务，事由不充分，建议自筹解决。', '2026-10-24 09:40:00'),
+      (14, 'REVIEW', 8, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '同意，商演需报备。', '2026-09-29 09:00:00'),
+      (14, 'FUND',  10, 'APPROVE', 'PENDING_FUND', 'APPROVED', '批准金额 4800 元。', '2026-09-30 10:00:00'),
+      (15, 'REVIEW', 7, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '同意。', '2026-07-26 09:20:00'),
+      (15, 'FUND',  10, 'APPROVE', 'PENDING_FUND', 'APPROVED', '批准金额 4000 元。', '2026-07-27 10:00:00'),
+      (15, 'SETTLE', 11, 'APPROVE', 'PENDING_SETTLEMENT', 'SETTLED', '通过，票据齐全。', '2026-08-18 16:00:00'),
+      (16, 'REVIEW', 8, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '公益宣传，同意。', '2026-10-01 09:10:00'),
+      (16, 'FUND',  10, 'APPROVE', 'PENDING_FUND', 'APPROVED', '批准金额 2500 元。', '2026-10-02 10:00:00'),
+      (16, 'SETTLE', 10, 'REJECT', 'PENDING_SETTLEMENT', 'IN_PROGRESS', '票据金额 2600 元超出批准金额 2500 元，且缺少血站签署的活动确认单，请补充后重新提交。', '2026-10-22 15:20:00'),
+      (17, 'REVIEW', 9, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '同意。', '2026-06-29 09:30:00'),
+      (17, 'FUND',  10, 'APPROVE', 'PENDING_FUND', 'APPROVED', '批准金额 5000 元。', '2026-06-30 10:10:00'),
+      (17, 'SETTLE', 10, 'APPROVE', 'PENDING_SETTLEMENT', 'SETTLED', '同意结项，执行情况良好。', '2026-07-23 10:30:00'),
+      (18, 'REVIEW', 9, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '同意。', '2026-05-21 09:00:00'),
+      (18, 'FUND',  12, 'APPROVE', 'PENDING_FUND', 'APPROVED', '批准金额 1800 元。', '2026-05-22 10:00:00'),
+      (18, 'SETTLE', 12, 'APPROVE', 'PENDING_SETTLEMENT', 'SETTLED', '金额与批准一致，同意结项。', '2026-06-12 11:00:00'),
+      (19, 'REVIEW', 8, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '同意。', '2026-06-02 09:00:00'),
+      (19, 'FUND',  10, 'APPROVE', 'PENDING_FUND', 'APPROVED', '批准金额 4000 元。', '2026-06-03 10:00:00'),
+      (19, 'SETTLE', 10, 'APPROVE', 'PENDING_SETTLEMENT', 'SETTLED', '同意结项。', '2026-06-27 16:40:00'),
+      (20, 'REVIEW', 8, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '同意。', '2026-06-16 09:20:00'),
+      (20, 'FUND',  10, 'APPROVE', 'PENDING_FUND', 'APPROVED', '批准金额 3500 元。', '2026-06-17 10:00:00'),
+      (20, 'SETTLE', 10, 'APPROVE', 'PENDING_SETTLEMENT', 'SETTLED', '同意结项。', '2026-07-07 10:10:00'),
+      (21, 'REVIEW', 9, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '同意。', '2026-07-11 09:10:00'),
+      (21, 'FUND',  11, 'APPROVE', 'PENDING_FUND', 'APPROVED', '批准金额 4800 元。', '2026-07-12 10:00:00'),
+      (21, 'SETTLE', 11, 'APPROVE', 'PENDING_SETTLEMENT', 'SETTLED', '同意结项，经费使用规范。', '2026-08-05 09:50:00'),
+      (22, 'REVIEW', 8, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '同意。', '2026-08-13 09:00:00'),
+      (22, 'FUND',  10, 'APPROVE', 'PENDING_FUND', 'APPROVED', '批准金额 2800 元。', '2026-08-14 10:00:00'),
+      (22, 'SETTLE', 10, 'APPROVE', 'PENDING_SETTLEMENT', 'SETTLED', '同意结项。', '2026-09-07 15:30:00'),
+      (23, 'REVIEW', 9, 'APPROVE', 'PENDING_REVIEW', 'PENDING_FUND', '省赛集训，同意，金额正好等于剩余预算。', '2026-11-04 09:30:00');
+
+      -- ---------------------------------------------------------------------
+      -- 8. 状态变更日志（活动 103 条 + 结项 11 条）
+      -- ---------------------------------------------------------------------
+      INSERT INTO `status_log` (`biz_type`, `biz_id`, `from_status`, `to_status`, `operator_id`, `operator_name`, `remark`, `created_at`) VALUES
+      -- A1 摄影展
+      ('ACTIVITY', 1, NULL, 'DRAFT', 1, '陈晓', '创建活动草稿', '2026-08-20 10:15:00'),
+      ('ACTIVITY', 1, 'DRAFT', 'PENDING_REVIEW', 1, '陈晓', '提交申请', '2026-08-20 10:40:00'),
+      ('ACTIVITY', 1, 'PENDING_REVIEW', 'PENDING_FUND', 7, '李国强', '审核通过', '2026-08-21 09:20:00'),
+      ('ACTIVITY', 1, 'PENDING_FUND', 'APPROVED', 10, '团委张', '经费批准 4800.00 元', '2026-08-22 10:05:00'),
+      ('ACTIVITY', 1, 'APPROVED', 'IN_PROGRESS', 1, '陈晓', '活动开始', '2026-09-11 10:00:00'),
+      ('ACTIVITY', 1, 'IN_PROGRESS', 'PENDING_SETTLEMENT', 1, '陈晓', '活动结束并提交结项', '2026-09-13 09:30:00'),
+      ('ACTIVITY', 1, 'PENDING_SETTLEMENT', 'SETTLED', 10, '团委张', '结项审批通过', '2026-09-15 14:20:00'),
+      -- A2 快闪
+      ('ACTIVITY', 2, NULL, 'DRAFT', 2, '林悦', '创建活动草稿', '2026-09-01 09:30:00'),
+      ('ACTIVITY', 2, 'DRAFT', 'PENDING_REVIEW', 2, '林悦', '提交申请', '2026-09-01 10:00:00'),
+      ('ACTIVITY', 2, 'PENDING_REVIEW', 'PENDING_FUND', 8, '孙倩', '审核通过', '2026-09-02 10:00:00'),
+      ('ACTIVITY', 2, 'PENDING_FUND', 'APPROVED', 10, '团委张', '经费批准 5000.00 元', '2026-09-03 09:40:00'),
+      ('ACTIVITY', 2, 'APPROVED', 'IN_PROGRESS', 2, '林悦', '活动开始', '2026-09-20 18:30:00'),
+      ('ACTIVITY', 2, 'IN_PROGRESS', 'PENDING_SETTLEMENT', 2, '林悦', '活动结束并提交结项', '2026-09-21 20:30:00'),
+      ('ACTIVITY', 2, 'PENDING_SETTLEMENT', 'SETTLED', 10, '团委张', '结项审批通过', '2026-09-22 10:00:00'),
+      -- A3 篮球联赛
+      ('ACTIVITY', 3, NULL, 'DRAFT', 3, '王浩', '创建活动草稿', '2026-10-20 14:05:00'),
+      ('ACTIVITY', 3, 'DRAFT', 'PENDING_REVIEW', 3, '王浩', '提交申请', '2026-10-20 14:30:00'),
+      ('ACTIVITY', 3, 'PENDING_REVIEW', 'PENDING_FUND', 7, '李国强', '审核通过', '2026-10-21 09:00:00'),
+      ('ACTIVITY', 3, 'PENDING_FUND', 'APPROVED', 10, '团委张', '经费批准 4800.00 元', '2026-10-22 10:30:00'),
+      ('ACTIVITY', 3, 'APPROVED', 'IN_PROGRESS', 3, '王浩', '活动开始', '2026-11-04 15:00:00'),
+      -- A4 敬老
+      ('ACTIVITY', 4, NULL, 'DRAFT', 4, '赵敏', '创建活动草稿', '2026-10-10 11:20:00'),
+      ('ACTIVITY', 4, 'DRAFT', 'PENDING_REVIEW', 4, '赵敏', '提交申请', '2026-10-10 11:50:00'),
+      ('ACTIVITY', 4, 'PENDING_REVIEW', 'PENDING_FUND', 8, '孙倩', '审核通过', '2026-10-11 09:30:00'),
+      ('ACTIVITY', 4, 'PENDING_FUND', 'APPROVED', 10, '团委张', '经费批准 3000.00 元', '2026-10-12 10:00:00'),
+      ('ACTIVITY', 4, 'APPROVED', 'IN_PROGRESS', 4, '赵敏', '活动开始', '2026-10-25 08:30:00'),
+      ('ACTIVITY', 4, 'IN_PROGRESS', 'PENDING_SETTLEMENT', 4, '赵敏', '活动结束并提交结项', '2026-10-26 09:00:00'),
+      -- A5 辩论赛
+      ('ACTIVITY', 5, NULL, 'DRAFT', 5, '周宇', '创建活动草稿', '2026-10-28 16:40:00'),
+      ('ACTIVITY', 5, 'DRAFT', 'PENDING_REVIEW', 5, '周宇', '提交申请', '2026-10-28 17:00:00'),
+      ('ACTIVITY', 5, 'PENDING_REVIEW', 'PENDING_FUND', 9, '钱立', '审核通过', '2026-10-29 09:15:00'),
+      ('ACTIVITY', 5, 'PENDING_FUND', 'APPROVED', 10, '团委张', '经费批准 5000.00 元', '2026-10-30 10:15:00'),
+      -- A6 智能小车
+      ('ACTIVITY', 6, NULL, 'DRAFT', 6, '吴桐', '创建活动草稿', '2026-11-02 09:10:00'),
+      ('ACTIVITY', 6, 'DRAFT', 'PENDING_REVIEW', 6, '吴桐', '提交申请', '2026-11-02 09:40:00'),
+      ('ACTIVITY', 6, 'PENDING_REVIEW', 'PENDING_FUND', 9, '钱立', '审核通过', '2026-11-03 09:30:00'),
+      -- A7 培训营
+      ('ACTIVITY', 7, NULL, 'DRAFT', 1, '陈晓', '创建活动草稿', '2026-11-05 15:25:00'),
+      ('ACTIVITY', 7, 'DRAFT', 'PENDING_REVIEW', 1, '陈晓', '提交申请', '2026-11-05 16:00:00'),
+      -- A8 冬季专场（审核驳回）
+      ('ACTIVITY', 8, NULL, 'DRAFT', 2, '林悦', '创建活动草稿', '2026-10-15 10:00:00'),
+      ('ACTIVITY', 8, 'DRAFT', 'PENDING_REVIEW', 2, '林悦', '提交申请', '2026-10-15 10:30:00'),
+      ('ACTIVITY', 8, 'PENDING_REVIEW', 'REVIEW_REJECTED', 8, '孙倩', '审核驳回：节目单与预算明细不匹配', '2026-10-16 15:30:00'),
+      -- A9 三人篮球（经费超额驳回）
+      ('ACTIVITY', 9, NULL, 'DRAFT', 3, '王浩', '创建活动草稿', '2026-10-25 13:35:00'),
+      ('ACTIVITY', 9, 'DRAFT', 'PENDING_REVIEW', 3, '王浩', '提交申请', '2026-10-25 14:00:00'),
+      ('ACTIVITY', 9, 'PENDING_REVIEW', 'PENDING_FUND', 7, '李国强', '审核通过', '2026-10-26 09:10:00'),
+      ('ACTIVITY', 9, 'PENDING_FUND', 'FUND_REJECTED', 10, '团委张', '经费超额驳回：超出单次上限 5000 元', '2026-10-27 10:20:00'),
+      -- A10 快闪巡演（预算不足）
+      ('ACTIVITY', 10, NULL, 'DRAFT', 2, '林悦', '创建活动草稿', '2026-10-18 09:50:00'),
+      ('ACTIVITY', 10, 'DRAFT', 'PENDING_REVIEW', 2, '林悦', '提交申请', '2026-10-18 10:20:00'),
+      ('ACTIVITY', 10, 'PENDING_REVIEW', 'PENDING_FUND', 8, '孙倩', '审核通过', '2026-10-19 09:00:00'),
+      ('ACTIVITY', 10, 'PENDING_FUND', 'FUND_REJECTED', 10, '团委张', '经费超额驳回：社团剩余预算不足', '2026-10-20 11:00:00'),
+      -- A11 招新宣传（事由不充分）
+      ('ACTIVITY', 11, NULL, 'DRAFT', 5, '周宇', '创建活动草稿', '2026-10-22 11:15:00'),
+      ('ACTIVITY', 11, 'DRAFT', 'PENDING_REVIEW', 5, '周宇', '提交申请', '2026-10-22 11:40:00'),
+      ('ACTIVITY', 11, 'PENDING_REVIEW', 'PENDING_FUND', 9, '钱立', '审核通过', '2026-10-23 09:10:00'),
+      ('ACTIVITY', 11, 'PENDING_FUND', 'FUND_REJECTED', 10, '团委张', '经费超额驳回：事由不充分', '2026-10-24 09:40:00'),
+      -- A12 机器人集训（草稿）
+      ('ACTIVITY', 12, NULL, 'DRAFT', 6, '吴桐', '创建活动草稿', '2026-11-04 17:30:00'),
+      -- A13 老照片征集（学生取消）
+      ('ACTIVITY', 13, NULL, 'DRAFT', 1, '陈晓', '创建活动草稿', '2026-09-25 08:45:00'),
+      ('ACTIVITY', 13, 'DRAFT', 'CANCELLED', 1, '陈晓', '学生取消草稿：与校庆活动场地冲突', '2026-09-26 10:10:00'),
+      -- A14 商演（管理员取消）
+      ('ACTIVITY', 14, NULL, 'DRAFT', 2, '林悦', '创建活动草稿', '2026-09-28 14:20:00'),
+      ('ACTIVITY', 14, 'DRAFT', 'PENDING_REVIEW', 2, '林悦', '提交申请', '2026-09-28 14:50:00'),
+      ('ACTIVITY', 14, 'PENDING_REVIEW', 'PENDING_FUND', 8, '孙倩', '审核通过', '2026-09-29 09:00:00'),
+      ('ACTIVITY', 14, 'PENDING_FUND', 'APPROVED', 10, '团委张', '经费批准 4800.00 元', '2026-09-30 10:00:00'),
+      ('ACTIVITY', 14, 'APPROVED', 'CANCELLED', 10, '团委张', '管理员取消：商演合同条款未谈妥，已释放占用预算 4800.00 元', '2026-10-09 09:00:00'),
+      -- A15 裁判培训
+      ('ACTIVITY', 15, NULL, 'DRAFT', 3, '王浩', '创建活动草稿', '2026-07-25 10:30:00'),
+      ('ACTIVITY', 15, 'DRAFT', 'PENDING_REVIEW', 3, '王浩', '提交申请', '2026-07-25 11:00:00'),
+      ('ACTIVITY', 15, 'PENDING_REVIEW', 'PENDING_FUND', 7, '李国强', '审核通过', '2026-07-26 09:20:00'),
+      ('ACTIVITY', 15, 'PENDING_FUND', 'APPROVED', 10, '团委张', '经费批准 4000.00 元', '2026-07-27 10:00:00'),
+      ('ACTIVITY', 15, 'APPROVED', 'IN_PROGRESS', 3, '王浩', '活动开始', '2026-08-15 08:50:00'),
+      ('ACTIVITY', 15, 'IN_PROGRESS', 'PENDING_SETTLEMENT', 3, '王浩', '活动结束并提交结项', '2026-08-17 10:00:00'),
+      ('ACTIVITY', 15, 'PENDING_SETTLEMENT', 'SETTLED', 11, '财务刘', '结项审批通过', '2026-08-18 16:00:00'),
+      -- A16 献血宣传（结项驳回 → 回退执行中）
+      ('ACTIVITY', 16, NULL, 'DRAFT', 4, '赵敏', '创建活动草稿', '2026-09-30 09:05:00'),
+      ('ACTIVITY', 16, 'DRAFT', 'PENDING_REVIEW', 4, '赵敏', '提交申请', '2026-09-30 09:35:00'),
+      ('ACTIVITY', 16, 'PENDING_REVIEW', 'PENDING_FUND', 8, '孙倩', '审核通过', '2026-10-01 09:10:00'),
+      ('ACTIVITY', 16, 'PENDING_FUND', 'APPROVED', 10, '团委张', '经费批准 2500.00 元', '2026-10-02 10:00:00'),
+      ('ACTIVITY', 16, 'APPROVED', 'IN_PROGRESS', 4, '赵敏', '活动开始', '2026-10-18 08:40:00'),
+      ('ACTIVITY', 16, 'IN_PROGRESS', 'PENDING_SETTLEMENT', 4, '赵敏', '活动结束并提交结项', '2026-10-21 10:00:00'),
+      ('ACTIVITY', 16, 'PENDING_SETTLEMENT', 'IN_PROGRESS', 10, '团委张', '结项驳回：票据金额超出批准金额，退回补充材料', '2026-10-22 15:20:00'),
+      -- A17 硬件展
+      ('ACTIVITY', 17, NULL, 'DRAFT', 6, '吴桐', '创建活动草稿', '2026-06-28 11:40:00'),
+      ('ACTIVITY', 17, 'DRAFT', 'PENDING_REVIEW', 6, '吴桐', '提交申请', '2026-06-28 12:10:00'),
+      ('ACTIVITY', 17, 'PENDING_REVIEW', 'PENDING_FUND', 9, '钱立', '审核通过', '2026-06-29 09:30:00'),
+      ('ACTIVITY', 17, 'PENDING_FUND', 'APPROVED', 10, '团委张', '经费批准 5000.00 元', '2026-06-30 10:10:00'),
+      ('ACTIVITY', 17, 'APPROVED', 'IN_PROGRESS', 6, '吴桐', '活动开始', '2026-07-20 08:50:00'),
+      ('ACTIVITY', 17, 'IN_PROGRESS', 'PENDING_SETTLEMENT', 6, '吴桐', '活动结束并提交结项', '2026-07-21 09:00:00'),
+      ('ACTIVITY', 17, 'PENDING_SETTLEMENT', 'SETTLED', 10, '团委张', '结项审批通过', '2026-07-23 10:30:00'),
+      -- A18 新生赛
+      ('ACTIVITY', 18, NULL, 'DRAFT', 5, '周宇', '创建活动草稿', '2026-05-20 15:10:00'),
+      ('ACTIVITY', 18, 'DRAFT', 'PENDING_REVIEW', 5, '周宇', '提交申请', '2026-05-20 15:40:00'),
+      ('ACTIVITY', 18, 'PENDING_REVIEW', 'PENDING_FUND', 9, '钱立', '审核通过', '2026-05-21 09:00:00'),
+      ('ACTIVITY', 18, 'PENDING_FUND', 'APPROVED', 12, '团委王', '经费批准 1800.00 元', '2026-05-22 10:00:00'),
+      ('ACTIVITY', 18, 'APPROVED', 'IN_PROGRESS', 5, '周宇', '活动开始', '2026-06-10 13:30:00'),
+      ('ACTIVITY', 18, 'IN_PROGRESS', 'PENDING_SETTLEMENT', 5, '周宇', '活动结束并提交结项', '2026-06-11 09:00:00'),
+      ('ACTIVITY', 18, 'PENDING_SETTLEMENT', 'SETTLED', 12, '团委王', '结项审批通过', '2026-06-12 11:00:00'),
+      -- A19 暑期集训
+      ('ACTIVITY', 19, NULL, 'DRAFT', 2, '林悦', '创建活动草稿', '2026-06-01 10:20:00'),
+      ('ACTIVITY', 19, 'DRAFT', 'PENDING_REVIEW', 2, '林悦', '提交申请', '2026-06-01 10:50:00'),
+      ('ACTIVITY', 19, 'PENDING_REVIEW', 'PENDING_FUND', 8, '孙倩', '审核通过', '2026-06-02 09:00:00'),
+      ('ACTIVITY', 19, 'PENDING_FUND', 'APPROVED', 10, '团委张', '经费批准 4000.00 元', '2026-06-03 10:00:00'),
+      ('ACTIVITY', 19, 'APPROVED', 'IN_PROGRESS', 2, '林悦', '活动开始', '2026-06-25 08:50:00'),
+      ('ACTIVITY', 19, 'IN_PROGRESS', 'PENDING_SETTLEMENT', 2, '林悦', '活动结束并提交结项', '2026-06-26 10:00:00'),
+      ('ACTIVITY', 19, 'PENDING_SETTLEMENT', 'SETTLED', 10, '团委张', '结项审批通过', '2026-06-27 16:40:00'),
+      -- A20 纳新展演
+      ('ACTIVITY', 20, NULL, 'DRAFT', 2, '林悦', '创建活动草稿', '2026-06-15 09:35:00'),
+      ('ACTIVITY', 20, 'DRAFT', 'PENDING_REVIEW', 2, '林悦', '提交申请', '2026-06-15 10:05:00'),
+      ('ACTIVITY', 20, 'PENDING_REVIEW', 'PENDING_FUND', 8, '孙倩', '审核通过', '2026-06-16 09:20:00'),
+      ('ACTIVITY', 20, 'PENDING_FUND', 'APPROVED', 10, '团委张', '经费批准 3500.00 元', '2026-06-17 10:00:00'),
+      ('ACTIVITY', 20, 'APPROVED', 'IN_PROGRESS', 2, '林悦', '活动开始', '2026-07-05 15:30:00'),
+      ('ACTIVITY', 20, 'IN_PROGRESS', 'PENDING_SETTLEMENT', 2, '林悦', '活动结束并提交结项', '2026-07-06 09:30:00'),
+      ('ACTIVITY', 20, 'PENDING_SETTLEMENT', 'SETTLED', 10, '团委张', '结项审批通过', '2026-07-07 10:10:00'),
+      -- A21 编程马拉松
+      ('ACTIVITY', 21, NULL, 'DRAFT', 6, '吴桐', '创建活动草稿', '2026-07-10 14:50:00'),
+      ('ACTIVITY', 21, 'DRAFT', 'PENDING_REVIEW', 6, '吴桐', '提交申请', '2026-07-10 15:20:00'),
+      ('ACTIVITY', 21, 'PENDING_REVIEW', 'PENDING_FUND', 9, '钱立', '审核通过', '2026-07-11 09:10:00'),
+      ('ACTIVITY', 21, 'PENDING_FUND', 'APPROVED', 11, '财务刘', '经费批准 4800.00 元', '2026-07-12 10:00:00'),
+      ('ACTIVITY', 21, 'APPROVED', 'IN_PROGRESS', 6, '吴桐', '活动开始', '2026-08-02 07:30:00'),
+      ('ACTIVITY', 21, 'IN_PROGRESS', 'PENDING_SETTLEMENT', 6, '吴桐', '活动结束并提交结项', '2026-08-03 09:00:00'),
+      ('ACTIVITY', 21, 'PENDING_SETTLEMENT', 'SETTLED', 11, '财务刘', '结项审批通过', '2026-08-05 09:50:00'),
+      -- A22 公益跑
+      ('ACTIVITY', 22, NULL, 'DRAFT', 4, '赵敏', '创建活动草稿', '2026-08-12 10:05:00'),
+      ('ACTIVITY', 22, 'DRAFT', 'PENDING_REVIEW', 4, '赵敏', '提交申请', '2026-08-12 10:35:00'),
+      ('ACTIVITY', 22, 'PENDING_REVIEW', 'PENDING_FUND', 8, '孙倩', '审核通过', '2026-08-13 09:00:00'),
+      ('ACTIVITY', 22, 'PENDING_FUND', 'APPROVED', 10, '团委张', '经费批准 2800.00 元', '2026-08-14 10:00:00'),
+      ('ACTIVITY', 22, 'APPROVED', 'IN_PROGRESS', 4, '赵敏', '活动开始', '2026-09-05 06:30:00'),
+      ('ACTIVITY', 22, 'IN_PROGRESS', 'PENDING_SETTLEMENT', 4, '赵敏', '活动结束并提交结项', '2026-09-06 10:00:00'),
+      ('ACTIVITY', 22, 'PENDING_SETTLEMENT', 'SETTLED', 10, '团委张', '结项审批通过', '2026-09-07 15:30:00'),
+      -- A23 省赛集训（金额等于剩余预算边界值）
+      ('ACTIVITY', 23, NULL, 'DRAFT', 5, '周宇', '创建活动草稿', '2026-11-03 13:15:00'),
+      ('ACTIVITY', 23, 'DRAFT', 'PENDING_REVIEW', 5, '周宇', '提交申请', '2026-11-03 13:40:00'),
+      ('ACTIVITY', 23, 'PENDING_REVIEW', 'PENDING_FUND', 9, '钱立', '审核通过', '2026-11-04 09:30:00'),
+      -- 结项单状态流转（11 条）
+      ('SETTLEMENT', 3,  NULL, 'PENDING', 4,  '赵敏', '提交结项材料', '2026-10-26 09:00:00'),
+      ('SETTLEMENT', 1,  'PENDING', 'PASS', 10, '团委张', '结项审批通过', '2026-09-15 14:20:00'),
+      ('SETTLEMENT', 2,  'PENDING', 'PASS', 10, '团委张', '结项审批通过', '2026-09-22 10:00:00'),
+      ('SETTLEMENT', 4,  'PENDING', 'PASS', 11, '财务刘', '结项审批通过', '2026-08-18 16:00:00'),
+      ('SETTLEMENT', 5,  'PENDING', 'REJECT', 10, '团委张', '结项驳回：票据金额超批准金额', '2026-10-22 15:20:00'),
+      ('SETTLEMENT', 6,  'PENDING', 'PASS', 10, '团委张', '结项审批通过', '2026-07-23 10:30:00'),
+      ('SETTLEMENT', 7,  'PENDING', 'PASS', 12, '团委王', '结项审批通过', '2026-06-12 11:00:00'),
+      ('SETTLEMENT', 8,  'PENDING', 'PASS', 10, '团委张', '结项审批通过', '2026-06-27 16:40:00'),
+      ('SETTLEMENT', 9,  'PENDING', 'PASS', 10, '团委张', '结项审批通过', '2026-07-07 10:10:00'),
+      ('SETTLEMENT', 10, 'PENDING', 'PASS', 11, '财务刘', '结项审批通过', '2026-08-05 09:50:00'),
+      ('SETTLEMENT', 11, 'PENDING', 'PASS', 10, '团委张', '结项审批通过', '2026-09-07 15:30:00');
+

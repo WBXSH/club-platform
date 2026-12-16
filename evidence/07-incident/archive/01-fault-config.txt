@@ -1,0 +1,4 @@
+﻿== 故障注入：DB_HOST=g01-mysql-x（不存在的服务名）, port 8083 ==
+启动参数: java -jar g01-club-platform.jar
+环境: DB_HOST=g01-mysql-x  DB_PORT=3306  DB_NAME=ctts_g01  DB_USER=ctts_g01  SPRING_PROFILES_ACTIVE=prod  SERVER_PORT=8083
+注入时间: 2026-11-06 11:36:11

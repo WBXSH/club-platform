@@ -1,0 +1,1 @@
+GET /api/health -> 503 {"code":503,"message":"数据库不可用","data":{"status":"DOWN","db":"DOWN","service":"g01-club-platform","time":"2026-11-06T11:36:46.955692200"},"timestamp":1793936206957}

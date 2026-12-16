@@ -1,0 +1,27 @@
+# 依赖与构建产物
+node_modules/
+dist/
+target/
+*.jar
+
+# 环境与密钥（真实值不入库）
+.env
+.env.*
+!.env.example
+secret.yaml
+*.pem
+*.key
+
+# 日志与临时文件
+*.log
+logs/
+evidence/tmp/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# 本地 Maven 仓库（构建时使用）
+.m2repo/

@@ -1,0 +1,37 @@
+﻿=== G01 k8s 清单校验（含 MinIO） ===
+采集时间: 2026-11-16 15:48:08
+PASS | YAML 全部可解析 | 17 个对象
+PASS | 文件数符合要求（10 个清单文件） | 00-namespace.yaml, 01-configmap.yaml, 02-secret.example.yaml, 03-mysql-pv-pvc.yaml, 04-mysql.yaml, 05-backend.yaml, 06-frontend.yaml, 07-ingress.yaml, 08-hpa.yaml, 09-minio.yaml
+PASS | 9 类资源齐全（17 个对象） | all present
+PASS | 命名空间资源均带 namespace=enterprise-g01
+PASS | PV 不写 namespace（集群级资源）
+PASS | g01-mysql selector.matchLabels 与 Pod labels 一致 | {"app":"g01-mysql","project":"g01"}
+PASS | g01-backend selector.matchLabels 与 Pod labels 一致 | {"app":"g01-backend","project":"g01"}
+PASS | g01-frontend selector.matchLabels 与 Pod labels 一致 | {"app":"g01-frontend","project":"g01"}
+PASS | g01-minio selector.matchLabels 与 Pod labels 一致 | {"app":"g01-minio","project":"g01"}
+PASS | g01-mysql Service 选择器与端口正确 | port=3306 targetPort=3306 containerPort=3306
+PASS | g01-backend Service 选择器与端口正确 | port=8080 targetPort=8080 containerPort=8080
+PASS | g01-frontend Service 选择器与端口正确 | port=80 targetPort=80 containerPort=80
+PASS | g01-minio Service 选择器与端口正确 | port=9000 targetPort=9000 containerPort=9000
+PASS | MySQL 单副本 + Recreate 策略
+PASS | MySQL 挂载 PVC 与 initdb ConfigMap
+PASS | Backend 2 副本
+PASS | Backend DB_HOST 使用 Service DNS g01-mysql | g01-mysql
+PASS | Backend MINIO_ENDPOINT 指向 Service DNS g01-minio | http://g01-minio:9000
+PASS | MinIO 单副本 + PVC 挂载 /data
+PASS | Backend 同时配置 readinessProbe 与 livenessProbe | readiness=/api/health liveness=/api/health
+PASS | Backend 探针路径为 /api/health
+PASS | Backend 配置 requests 与 limits（HPA 分母） | requests={"cpu":"250m","memory":"512Mi"} limits={"cpu":"500m","memory":"1Gi"}
+PASS | Frontend 2 副本
+PASS | Frontend 同时配置 readinessProbe 与 livenessProbe
+PASS | 镜像均带版本标签，无 latest | mysql:8.0.36, g01-api:v1, g01-web:v1, minio/minio:RELEASE.2024-10-13T13-34-11Z
+PASS | 镜像 tag 为 g01-web:v1 / g01-api:v1 | mysql:8.0.36, g01-api:v1, g01-web:v1, minio/minio:RELEASE.2024-10-13T13-34-11Z
+PASS | Secret 文件仅为 change_me 示例值
+PASS | Deployment 中密码类环境变量走 secretKeyRef
+PASS | Ingress /api 在 / 之前且 host 正确 | /api->g01-backend , /->g01-frontend
+PASS | HPA min2/max4/CPU60% 且指向 g01-backend
+PASS | PV/PVC 5Gi + RWO + g01-local + Retain
+PASS | g01-mysql-init 内含完整 schema 与 seed | schema 210 行 / seed 437 行
+
+=== k8s 清单校验：32/32 通过 ===
+

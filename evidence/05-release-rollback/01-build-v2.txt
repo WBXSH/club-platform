@@ -1,0 +1,70 @@
+== G01 发布前：构建并导入 v2 ==
+采集时间: 2026-12-15 16:01:48 (Asia/Shanghai)
+命令: "C:\Program Files\Docker\Docker\resources\bin\docker.exe" build --progress=plain --label org.opencontainers.image.version=v2 -t g01-api:v2 ./backend
+来源: G01 开发机 Docker 28.3.3
+
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.01kB 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/eclipse-temurin:21-jre-alpine
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/maven:3.9-eclipse-temurin-21
+#3 DONE 0.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 126B done
+#4 DONE 0.0s
+
+#5 [stage-1 1/5] FROM docker.io/library/eclipse-temurin:21-jre-alpine
+#5 DONE 0.0s
+
+#6 [build 1/7] FROM docker.io/library/maven:3.9-eclipse-temurin-21
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 11.51kB 0.0s done
+#7 DONE 0.0s
+
+#8 [build 2/7] WORKDIR /build
+#8 CACHED
+
+#9 [build 6/7] COPY src ./src
+#9 CACHED
+
+#10 [build 4/7] COPY .mvn .mvn
+#10 CACHED
+
+#11 [stage-1 2/5] RUN addgroup -S app && adduser -S app -G app     && mkdir -p /app/logs && chown -R app:app /app
+#11 CACHED
+
+#12 [build 7/7] RUN --mount=type=cache,target=/root/.m2 mvn -B -q clean package -DskipTests
+#12 CACHED
+
+#13 [stage-1 4/5] COPY --from=build /build/target/g01-club-platform.jar app.jar
+#13 CACHED
+
+#14 [build 5/7] RUN --mount=type=cache,target=/root/.m2 mvn -B -q dependency:go-offline
+#14 CACHED
+
+#15 [build 3/7] COPY pom.xml .
+#15 CACHED
+
+#16 [stage-1 3/5] WORKDIR /app
+#16 CACHED
+
+#17 [stage-1 5/5] RUN chown app:app /app/app.jar
+#17 CACHED
+
+#18 exporting to image
+#18 exporting layers done
+#18 writing image sha256:f3634c05df971c76d12f64f99fcff5372f09f2b782294510b15cdeb1ab54d40e done
+#18 naming to docker.io/library/g01-api:v2 done
+#18 DONE 0.0s
+
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/q9yjjrio40qvadtfmxmhdh0es
+
+退出码: 0 耗时: 1.2s

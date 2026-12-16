@@ -1,0 +1,42 @@
+== INC-G01-001 恢复验证 ==
+采集时间: 2026-12-15 15:47:35 (Asia/Shanghai)
+
+### 解除错误启动命令（删除 command 覆盖）
+[$t] kubectl -n enterprise-g01 patch deployment g01-backend --type json -p [{"op":"remove","path":"/spec/template/spec/containers/0/command"}]
+deployment.apps/g01-backend patched
+[exit=0]
+
+### 等待恢复完成
+[$t] kubectl -n enterprise-g01 rollout status deploy/g01-backend --timeout=300s
+Waiting for deployment "g01-backend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "g01-backend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "g01-backend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "g01-backend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "g01-backend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "g01-backend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "g01-backend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "g01-backend" rollout to finish: 1 old replicas are pending termination...
+deployment "g01-backend" successfully rolled out
+[exit=0]
+
+### 恢复后 Pod
+[$t] kubectl -n enterprise-g01 get pods -l app=g01-backend -o wide
+NAME                           READY   STATUS        RESTARTS      AGE    IP            NODE       NOMINATED NODE   READINESS GATES
+g01-backend-7d9578d465-b6wv8   1/1     Running       0             31s    10.244.0.86   minikube   <none>           <none>
+g01-backend-7d9578d465-hgvp5   1/1     Running       0             62s    10.244.0.85   minikube   <none>           <none>
+g01-backend-8bb694dc4-p7gw4    0/1     Terminating   4 (34s ago)   2m3s   10.244.0.83   minikube   <none>           <none>
+[exit=0]
+
+### 恢复后 Deployment
+[$t] kubectl -n enterprise-g01 get deploy g01-backend -o wide
+NAME          READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES       SELECTOR
+g01-backend   2/2     2            2           49m   api          g01-api:v1   app=g01-backend
+[exit=0]
+
+### 恢复后 /api/health
+HTTP 200
+{"code":200,"message":"success","data":{"status":"UP","db":"UP","service":"g01-club-platform","time":"2026-12-15T15:47:35.062242900"},"timestamp":1797320855062}
+
+### 恢复后 admin01 登录
+HTTP 200
+{"code":200,"message":"登录成功","data":{"token":"<REDACTED_JWT>","tokenType":"Bearer","expiresIn":86400,"userInfo":{"id":10,"username":"admin01","realName":"团委张","studentNo":null,"role":"ADMIN","roleLabel":"管理员","clubId":null,"club

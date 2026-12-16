@@ -1,0 +1,88 @@
+== Backend Pod describe ==
+采集时间: 2026-12-15 15:13:09 (Asia/Shanghai)
+命令: kubectl -n enterprise-g01 describe pod g01-backend-7d9578d465-6wn9l
+来源: minikube 集群 enterprise-g01 命名空间
+
+Name:             g01-backend-7d9578d465-6wn9l
+Namespace:        enterprise-g01
+Priority:         0
+Service Account:  default
+Node:             minikube/192.168.49.2
+Start Time:       Tue, 15 Dec 2026 14:58:03 +0800
+Labels:           app=g01-backend
+                  pod-template-hash=7d9578d465
+                  project=g01
+Annotations:      <none>
+Status:           Running
+IP:               10.244.0.67
+IPs:
+  IP:           10.244.0.67
+Controlled By:  ReplicaSet/g01-backend-7d9578d465
+Containers:
+  api:
+    Container ID:   containerd://e130161c53edcbc4905fa7b12f7b0ce787ae4644f799169adb178d61daedcc99
+    Image:          g01-api:v1
+    Image ID:       sha256:646e48e211276dd6877f2c60225aa79c629e2f4cdf42d6462314c9eb9ff64f36
+    Port:           8080/TCP
+    Host Port:      0/TCP
+    State:          Running
+      Started:      Tue, 15 Dec 2026 15:10:37 +0800
+    Last State:     Terminated
+      Reason:       Error
+      Exit Code:    143
+      Started:      Tue, 15 Dec 2026 15:01:17 +0800
+      Finished:     Tue, 15 Dec 2026 15:09:56 +0800
+    Ready:          True
+    Restart Count:  2
+    Limits:
+      cpu:     500m
+      memory:  1Gi
+    Requests:
+      cpu:      250m
+      memory:   512Mi
+    Liveness:   http-get http://:8080/api/health delay=60s timeout=1s period=20s #success=1 #failure=3
+    Readiness:  http-get http://:8080/api/health delay=30s timeout=1s period=10s #success=1 #failure=3
+    Startup:    http-get http://:8080/api/health delay=15s timeout=1s period=5s #success=1 #failure=24
+    Environment Variables from:
+      g01-config  ConfigMap  Optional: false
+    Environment:
+      DB_USER:           <set to the key 'db-user' in secret 'g01-secret'>      Optional: false
+      DB_PASSWORD:       <set to the key 'db-password' in secret 'g01-secret'>  Optional: false
+      JWT_SECRET:        <set to the key 'jwt-secret' in secret 'g01-secret'>   Optional: false
+      MINIO_ENDPOINT:    http://g01-minio:9000
+      MINIO_ACCESS_KEY:  <set to the key 'minio-root-user' in secret 'g01-secret'>      Optional: false
+      MINIO_SECRET_KEY:  <set to the key 'minio-root-password' in secret 'g01-secret'>  Optional: false
+      MINIO_BUCKET:      g01-receipts
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-tzt2b (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       True 
+  ContainersReady             True 
+  PodScheduled                True 
+Volumes:
+  kube-api-access-tzt2b:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    ConfigMapOptional:       <nil>
+    DownwardAPI:             true
+QoS Class:                   Burstable
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type     Reason     Age                  From               Message
+  ----     ------     ----                 ----               -------
+  Normal   Scheduled  15m                  default-scheduler  Successfully assigned enterprise-g01/g01-backend-7d9578d465-6wn9l to minikube
+  Warning  Unhealthy  13m                  kubelet            Startup probe failed: Get "http://10.244.0.67:8080/api/health": dial tcp 10.244.0.67:8080: connect: connection refused (Client.Timeout exceeded while awaiting headers)
+  Warning  Unhealthy  12m (x18 over 14m)   kubelet            Startup probe failed: Get "http://10.244.0.67:8080/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+  Warning  Unhealthy  10m (x17 over 14m)   kubelet            Startup probe failed: Get "http://10.244.0.67:8080/api/health": dial tcp 10.244.0.67:8080: connect: connection refused
+  Normal   Killing    3m15s (x2 over 12m)  kubelet            Container api failed startup probe, will be restarted
+  Normal   Pulled     2m33s (x6 over 15m)  kubelet            Container image "g01-api:v1" already present on machine and can be accessed by the pod
+  Normal   Created    2m32s (x3 over 15m)  kubelet            Container created
+  Normal   Started    2m32s (x3 over 15m)  kubelet            Container started
+
+退出码: 0

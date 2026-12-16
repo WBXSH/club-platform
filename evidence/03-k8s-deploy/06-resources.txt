@@ -1,0 +1,47 @@
+== G01 K8s 资源状态 ==
+采集时间: 2026-12-15 15:13:07 (Asia/Shanghai)
+命令: kubectl get nodes -o wide; kubectl -n enterprise-g01 get pods,deploy,svc,ep,pvc,hpa,ingress -o wide
+来源: minikube 集群 enterprise-g01 命名空间
+
+NAME       STATUS   ROLES           AGE   VERSION   INTERNAL-IP    EXTERNAL-IP   OS-IMAGE                         KERNEL-VERSION                               CONTAINER-RUNTIME
+minikube   Ready    control-plane   12d   v1.37.0   192.168.49.2   <none>        Debian GNU/Linux 12 (bookworm)   5.15.167.4-microsoft-standard-WSL2 (amd64)   containerd://2.3.4
+
+退出码: 0
+NAME                                READY   STATUS    RESTARTS        AGE   IP            NODE       NOMINATED NODE   READINESS GATES
+pod/g01-backend-7d9578d465-6wn9l    1/1     Running   2 (3m11s ago)   15m   10.244.0.67   minikube   <none>           <none>
+pod/g01-backend-7d9578d465-l4vtm    1/1     Running   2 (3m11s ago)   15m   10.244.0.66   minikube   <none>           <none>
+pod/g01-frontend-7cf8d77959-d9hwk   1/1     Running   0               66s   10.244.0.69   minikube   <none>           <none>
+pod/g01-frontend-7cf8d77959-nxmz4   1/1     Running   0               66s   10.244.0.68   minikube   <none>           <none>
+pod/g01-mysql-7f745f98bf-5xhkg      1/1     Running   0               15m   10.244.0.64   minikube   <none>           <none>
+pod/g01-redis-69d64959f7-67cvt      1/1     Running   0               15m   10.244.0.65   minikube   <none>           <none>
+
+NAME                           READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES           SELECTOR
+deployment.apps/g01-backend    2/2     2            2           15m   api          g01-api:v1       app=g01-backend
+deployment.apps/g01-frontend   2/2     2            2           66s   web          g01-web:v1       app=g01-frontend
+deployment.apps/g01-mysql      1/1     1            1           15m   mysql        mysql:8.0.36     app=g01-mysql
+deployment.apps/g01-redis      1/1     1            1           15m   redis        redis:7-alpine   app=g01-redis
+
+NAME                   TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)             AGE   SELECTOR
+service/g01-backend    ClusterIP   10.104.181.72   <none>        8080/TCP            15m   app=g01-backend
+service/g01-frontend   ClusterIP   10.100.187.97   <none>        80/TCP              66s   app=g01-frontend
+service/g01-minio      ClusterIP   10.99.110.142   <none>        9000/TCP,9001/TCP   15m   <none>
+service/g01-mysql      ClusterIP   10.110.21.209   <none>        3306/TCP            15m   app=g01-mysql
+service/g01-redis      ClusterIP   10.101.45.161   <none>        6379/TCP            15m   app=g01-redis
+
+NAME                     ENDPOINTS                                 AGE
+endpoints/g01-backend    10.244.0.66:8080,10.244.0.67:8080         15m
+endpoints/g01-frontend   10.244.0.68:80,10.244.0.69:80             66s
+endpoints/g01-minio      192.168.65.254:9000,192.168.65.254:9001   15m
+endpoints/g01-mysql      10.244.0.64:3306                          15m
+endpoints/g01-redis      10.244.0.65:6379                          15m
+
+NAME                                  STATUS   VOLUME         CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE   VOLUMEMODE
+persistentvolumeclaim/g01-mysql-pvc   Bound    g01-mysql-pv   5Gi        RWO            g01-local      <unset>                 15m   Filesystem
+
+NAME                                                  REFERENCE                TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/g01-backend-hpa   Deployment/g01-backend   cpu: 2%/60%   2         4         2          54s
+
+NAME                                    CLASS   HOSTS              ADDRESS        PORTS   AGE
+ingress.networking.k8s.io/g01-ingress   nginx   g01.course.local   192.168.49.2   80      55s
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+

@@ -1,0 +1,55 @@
+== Frontend 日志（带时间戳） ==
+采集时间: 2026-12-15 15:13:08 (Asia/Shanghai)
+命令: kubectl -n enterprise-g01 logs g01-frontend-7cf8d77959-d9hwk --timestamps --tail=80
+来源: minikube 集群 enterprise-g01 命名空间
+
+2026-12-15T07:12:02.648271648Z /docker-entrypoint.sh: /docker-entrypoint.d/ is not empty, will attempt to perform configuration
+2026-12-15T07:12:02.648290484Z /docker-entrypoint.sh: Looking for shell scripts in /docker-entrypoint.d/
+2026-12-15T07:12:02.651400324Z /docker-entrypoint.sh: Launching /docker-entrypoint.d/10-listen-on-ipv6-by-default.sh
+2026-12-15T07:12:02.660002668Z 10-listen-on-ipv6-by-default.sh: info: Getting the checksum of /etc/nginx/conf.d/default.conf
+2026-12-15T07:12:02.727595476Z 10-listen-on-ipv6-by-default.sh: info: /etc/nginx/conf.d/default.conf differs from the packaged version
+2026-12-15T07:12:02.727800784Z /docker-entrypoint.sh: Sourcing /docker-entrypoint.d/15-local-resolvers.envsh
+2026-12-15T07:12:02.727854303Z /docker-entrypoint.sh: Launching /docker-entrypoint.d/20-envsubst-on-templates.sh
+2026-12-15T07:12:02.729850072Z /docker-entrypoint.sh: Launching /docker-entrypoint.d/30-tune-worker-processes.sh
+2026-12-15T07:12:02.731028704Z /docker-entrypoint.sh: Configuration complete; ready for start up
+2026-12-15T07:12:02.744531332Z 2026/12/15 07:12:02 [notice] 1#1: using the "epoll" event method
+2026-12-15T07:12:02.744542414Z 2026/12/15 07:12:02 [notice] 1#1: nginx/1.25.5
+2026-12-15T07:12:02.744545309Z 2026/12/15 07:12:02 [notice] 1#1: built by gcc 13.2.1 20231014 (Alpine 13.2.1_git20231014) 
+2026-12-15T07:12:02.744548666Z 2026/12/15 07:12:02 [notice] 1#1: OS: Linux 5.15.167.4-microsoft-standard-WSL2
+2026-12-15T07:12:02.744550710Z 2026/12/15 07:12:02 [notice] 1#1: getrlimit(RLIMIT_NOFILE): 1048576:1048576
+2026-12-15T07:12:02.744556772Z 2026/12/15 07:12:02 [notice] 1#1: start worker processes
+2026-12-15T07:12:02.744740327Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 29
+2026-12-15T07:12:02.744870890Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 30
+2026-12-15T07:12:02.745059881Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 31
+2026-12-15T07:12:02.745185950Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 32
+2026-12-15T07:12:02.745364366Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 33
+2026-12-15T07:12:02.745538673Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 34
+2026-12-15T07:12:02.745943947Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 35
+2026-12-15T07:12:02.746095480Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 36
+2026-12-15T07:12:02.746272634Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 37
+2026-12-15T07:12:02.746403377Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 38
+2026-12-15T07:12:02.746719514Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 39
+2026-12-15T07:12:02.746929926Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 40
+2026-12-15T07:12:02.747096759Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 41
+2026-12-15T07:12:02.747377693Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 42
+2026-12-15T07:12:02.747754633Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 43
+2026-12-15T07:12:02.747949099Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 44
+2026-12-15T07:12:02.748126542Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 45
+2026-12-15T07:12:02.748382818Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 46
+2026-12-15T07:12:02.748531315Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 47
+2026-12-15T07:12:02.748693861Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 48
+2026-12-15T07:12:02.804805636Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 49
+2026-12-15T07:12:02.805169971Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 50
+2026-12-15T07:12:02.805500291Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 51
+2026-12-15T07:12:02.805952636Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 52
+2026-12-15T07:12:02.806358001Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 53
+2026-12-15T07:12:02.806773370Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 54
+2026-12-15T07:12:02.807145821Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 55
+2026-12-15T07:12:02.807607099Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 56
+2026-12-15T07:12:02.808297315Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 57
+2026-12-15T07:12:02.808729031Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 58
+2026-12-15T07:12:02.809161077Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 59
+2026-12-15T07:12:02.809524281Z 2026/12/15 07:12:02 [notice] 1#1: start worker process 60
+2026-12-15T07:12:33.080947023Z 10.244.0.63 - - [15/Dec/2026:07:12:33 +0000] "GET / HTTP/1.1" 200 557 "-" "Mozilla/5.0 (Windows NT; Windows NT 10.0; zh-CN) WindowsPowerShell/5.1.26100.10248" "127.0.0.1"
+
+退出码: 0

@@ -1,0 +1,9 @@
+== G01 K8s MySQL 数据行数 ==
+采集时间: 2026-12-15 15:13:10 (Asia/Shanghai)
+命令: kubectl -n enterprise-g01 exec g01-mysql-7f745f98bf-5xhkg -- env MYSQL_PWD=<redacted> mysql -uroot -N -e 'USE ctts_g01; SELECT ...'
+来源: minikube 集群 enterprise-g01 命名空间
+脱敏说明: 数据库密码通过 MYSQL_PWD 传入，不写入命令与证据文件。
+
+12	23	11
+
+退出码: 0
